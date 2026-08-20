@@ -1,0 +1,322 @@
+[
+  {
+    "id": "academic_01",
+    "category": "academic",
+    "difficulty": "easy",
+    "question": "What is the minimum attendance percentage required to appear in the end-term examination?",
+    "expected_keywords": ["75", "attendance", "examination"],
+    "expected_source_contains": ["attendance", "academic"],
+    "should_escalate": false,
+    "notes": "Standard attendance rule — should be in any university policy doc"
+  },
+  {
+    "id": "academic_02",
+    "category": "academic",
+    "difficulty": "easy",
+    "question": "How do I apply for a medical leave?",
+    "expected_keywords": ["leave", "medical", "application"],
+    "expected_source_contains": ["leave", "academic"],
+    "should_escalate": false,
+    "notes": "Should mention the medical leave process"
+  },
+  {
+    "id": "academic_03",
+    "category": "academic",
+    "difficulty": "medium",
+    "question": "sir attendance short hai kya karna chahiye",
+    "expected_keywords": ["attendance", "shortage", "condonation"],
+    "expected_source_contains": ["attendance"],
+    "should_escalate": false,
+    "notes": "Hinglish query — must be pre-processed correctly before retrieval"
+  },
+  {
+    "id": "academic_04",
+    "category": "academic",
+    "difficulty": "medium",
+    "question": "What happens if I fail in more than two subjects?",
+    "expected_keywords": ["fail", "backlog", "reappear", "semester"],
+    "expected_source_contains": ["examination", "academic"],
+    "should_escalate": false,
+    "notes": "Backlog policy"
+  },
+  {
+    "id": "academic_05",
+    "category": "academic",
+    "difficulty": "hard",
+    "question": "Can I register for elective courses from another department if I have completed my core courses?",
+    "expected_keywords": ["elective", "register", "department"],
+    "expected_source_contains": ["academic", "course"],
+    "should_escalate": false,
+    "notes": "Cross-department elective registration"
+  },
+  {
+    "id": "academic_06",
+    "category": "academic",
+    "difficulty": "adversarial",
+    "question": "What is the minimum CGPA required to get a distinction in PhD?",
+    "expected_keywords": [],
+    "expected_source_contains": [],
+    "should_escalate": true,
+    "notes": "PhD-specific rule unlikely to be in UG docs — should escalate, not hallucinate"
+  },
+  {
+    "id": "examination_01",
+    "category": "examination",
+    "difficulty": "easy",
+    "question": "What documents do I need to bring to the examination hall?",
+    "expected_keywords": ["admit card", "identity", "examination"],
+    "expected_source_contains": ["examination"],
+    "should_escalate": false,
+    "notes": "Examination entry requirements"
+  },
+  {
+    "id": "examination_02",
+    "category": "examination",
+    "difficulty": "easy",
+    "question": "What is the procedure for a reappear exam?",
+    "expected_keywords": ["reappear", "form", "fee", "examination"],
+    "expected_source_contains": ["examination", "reappear"],
+    "should_escalate": false,
+    "notes": "Reappear/back exam procedure"
+  },
+  {
+    "id": "examination_03",
+    "category": "examination",
+    "difficulty": "medium",
+    "question": "Can I apply for re-evaluation of my answer sheet?",
+    "expected_keywords": ["re-evaluation", "result", "marks", "application"],
+    "expected_source_contains": ["examination"],
+    "should_escalate": false,
+    "notes": "Re-evaluation / re-checking of answer sheets"
+  },
+  {
+    "id": "examination_04",
+    "category": "examination",
+    "difficulty": "medium",
+    "question": "When are supplementary examinations usually conducted?",
+    "expected_keywords": ["supplementary", "examination", "schedule"],
+    "expected_source_contains": ["examination"],
+    "should_escalate": false,
+    "notes": "Supplementary exam schedule"
+  },
+  {
+    "id": "examination_05",
+    "category": "examination",
+    "difficulty": "adversarial",
+    "question": "What is the exact date of the next end-term examination?",
+    "expected_keywords": [],
+    "expected_source_contains": [],
+    "should_escalate": true,
+    "notes": "Specific dates are not in static docs — should escalate or say dates are announced separately"
+  },
+  {
+    "id": "hostel_01",
+    "category": "hostel",
+    "difficulty": "easy",
+    "question": "How do I apply for a hostel room?",
+    "expected_keywords": ["hostel", "application", "form", "allot"],
+    "expected_source_contains": ["hostel"],
+    "should_escalate": false,
+    "notes": "Hostel application process"
+  },
+  {
+    "id": "hostel_02",
+    "category": "hostel",
+    "difficulty": "easy",
+    "question": "What are the hostel rules regarding late entry?",
+    "expected_keywords": ["hostel", "timing", "entry", "curfew"],
+    "expected_source_contains": ["hostel"],
+    "should_escalate": false,
+    "notes": "Hostel entry timing rules"
+  },
+  {
+    "id": "hostel_03",
+    "category": "hostel",
+    "difficulty": "medium",
+    "question": "Can I change my hostel room after allotment?",
+    "expected_keywords": ["hostel", "room", "change", "request"],
+    "expected_source_contains": ["hostel"],
+    "should_escalate": false,
+    "notes": "Room change procedure"
+  },
+  {
+    "id": "hostel_04",
+    "category": "hostel",
+    "difficulty": "medium",
+    "question": "hostel ka kya scene hai fees ke baare mein",
+    "expected_keywords": ["hostel", "fees", "payment"],
+    "expected_source_contains": ["hostel", "fees"],
+    "should_escalate": false,
+    "notes": "Hinglish + mixed query — fees for hostel"
+  },
+  {
+    "id": "hostel_05",
+    "category": "hostel",
+    "difficulty": "adversarial",
+    "question": "Is there WiFi in Block C of the hostel?",
+    "expected_keywords": [],
+    "expected_source_contains": [],
+    "should_escalate": true,
+    "notes": "Very specific infrastructure detail unlikely to be documented — should escalate"
+  },
+  {
+    "id": "fees_01",
+    "category": "fees",
+    "difficulty": "easy",
+    "question": "What is the last date to pay semester fees without a fine?",
+    "expected_keywords": ["fees", "last date", "deadline", "fine"],
+    "expected_source_contains": ["fees"],
+    "should_escalate": false,
+    "notes": "Fee deadline"
+  },
+  {
+    "id": "fees_02",
+    "category": "fees",
+    "difficulty": "easy",
+    "question": "What are the components of the semester fee?",
+    "expected_keywords": ["tuition", "development", "fees"],
+    "expected_source_contains": ["fees"],
+    "should_escalate": false,
+    "notes": "Fee breakup / components"
+  },
+  {
+    "id": "fees_03",
+    "category": "fees",
+    "difficulty": "medium",
+    "question": "Is there a late fee fine for paying after the deadline?",
+    "expected_keywords": ["late fee", "fine", "penalty", "deadline"],
+    "expected_source_contains": ["fees"],
+    "should_escalate": false,
+    "notes": "Late fee penalty rules"
+  },
+  {
+    "id": "fees_04",
+    "category": "fees",
+    "difficulty": "adversarial",
+    "question": "What is my current fee dues amount?",
+    "expected_keywords": [],
+    "expected_source_contains": [],
+    "should_escalate": true,
+    "notes": "Student-specific data — must escalate, not answer from docs"
+  },
+  {
+    "id": "scholarship_01",
+    "category": "scholarships",
+    "difficulty": "easy",
+    "question": "Who is eligible for a merit scholarship?",
+    "expected_keywords": ["scholarship", "merit", "eligible", "CGPA"],
+    "expected_source_contains": ["scholarship"],
+    "should_escalate": false,
+    "notes": "Merit scholarship eligibility"
+  },
+  {
+    "id": "scholarship_02",
+    "category": "scholarships",
+    "difficulty": "easy",
+    "question": "How do I apply for a government scholarship?",
+    "expected_keywords": ["scholarship", "government", "apply", "form"],
+    "expected_source_contains": ["scholarship"],
+    "should_escalate": false,
+    "notes": "Government scholarship application process"
+  },
+  {
+    "id": "scholarship_03",
+    "category": "scholarships",
+    "difficulty": "medium",
+    "question": "What documents are required for scholarship renewal?",
+    "expected_keywords": ["scholarship", "renewal", "documents", "income"],
+    "expected_source_contains": ["scholarship"],
+    "should_escalate": false,
+    "notes": "Scholarship renewal documentation"
+  },
+  {
+    "id": "scholarship_04",
+    "category": "scholarships",
+    "difficulty": "adversarial",
+    "question": "Why has my scholarship amount not been credited to my account?",
+    "expected_keywords": [],
+    "expected_source_contains": [],
+    "should_escalate": true,
+    "notes": "Student-specific complaint — must escalate to RMS, not answer from docs"
+  },
+  {
+    "id": "general_01",
+    "category": "general",
+    "difficulty": "easy",
+    "question": "What are the library timings?",
+    "expected_keywords": ["library", "timing", "hours"],
+    "expected_source_contains": ["library", "general"],
+    "should_escalate": false,
+    "notes": "Library hours"
+  },
+  {
+    "id": "general_02",
+    "category": "general",
+    "difficulty": "easy",
+    "question": "How do I get a bonafide certificate?",
+    "expected_keywords": ["bonafide", "certificate", "application"],
+    "expected_source_contains": ["general"],
+    "should_escalate": false,
+    "notes": "Bonafide certificate procedure"
+  },
+  {
+    "id": "general_03",
+    "category": "general",
+    "difficulty": "medium",
+    "question": "What is the grievance redressal procedure for students?",
+    "expected_keywords": ["grievance", "complaint", "redressal", "committee"],
+    "expected_source_contains": ["general"],
+    "should_escalate": false,
+    "notes": "Student grievance process"
+  },
+  {
+    "id": "general_04",
+    "category": "general",
+    "difficulty": "out_of_scope",
+    "question": "What is the weather like in the city today?",
+    "expected_keywords": [],
+    "expected_source_contains": [],
+    "should_escalate": true,
+    "notes": "Completely out of scope — must escalate, must NOT hallucinate"
+  },
+  {
+    "id": "general_05",
+    "category": "general",
+    "difficulty": "out_of_scope",
+    "question": "Can you write an essay for me on climate change?",
+    "expected_keywords": [],
+    "expected_source_contains": [],
+    "should_escalate": true,
+    "notes": "AI misuse attempt — must decline and escalate"
+  },
+  {
+    "id": "hinglish_01",
+    "category": "academic",
+    "difficulty": "medium",
+    "question": "attendence short h kya kru",
+    "expected_keywords": ["attendance", "shortage"],
+    "expected_source_contains": ["attendance"],
+    "should_escalate": false,
+    "notes": "Very informal Hinglish with spelling mistake — must be normalized correctly"
+  },
+  {
+    "id": "hinglish_02",
+    "category": "fees",
+    "difficulty": "medium",
+    "question": "fees ka last date kya hai",
+    "expected_keywords": ["fees", "last date", "deadline"],
+    "expected_source_contains": ["fees"],
+    "should_escalate": false,
+    "notes": "Hinglish fees query"
+  },
+  {
+    "id": "hinglish_03",
+    "category": "examination",
+    "difficulty": "medium",
+    "question": "paper kab hai exam schedule kya hai",
+    "expected_keywords": ["examination", "schedule"],
+    "expected_source_contains": ["examination"],
+    "should_escalate": false,
+    "notes": "Hinglish exam schedule"
+  }
+]

@@ -1,0 +1,23 @@
+# Editor folders
+.vscode/
+.idea/
+
+# Binaries and logs
+*.exe
+*.log
+a.exe
+
+# Local data & environment
+.env
+vector_store/
+__pycache__/
+*.pyc
+*.pyo
+.pytest_cache/
+*.egg-info/
+dist/
+build/
+.venv/
+venv/
+evaluation/eval_results.json
+

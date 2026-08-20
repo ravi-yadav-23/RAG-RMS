@@ -1,0 +1,399 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>UniAssist AI — Official University Student Support</title>
+  <meta name="description" content="AI-Powered First-Level Student Support Layer. Instant answers with official policy citations, database lookups, and RMS escalation." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/style.css" />
+</head>
+<body>
+  <div class="app-layout">
+    <!-- ── Sidebar ─────────────────────────────────────────────────── -->
+    <aside class="sidebar" id="sidebar">
+      <!-- Brand header -->
+      <div class="sidebar-header">
+        <div class="brand">
+          <div class="brand-badge">
+            <svg class="brand-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M22 10v6M2 10l10-5 10 5-10 5z"/>
+              <path d="M6 12v5c3 3 9 3 12 0v-5"/>
+            </svg>
+          </div>
+          <div class="brand-text">
+            <span class="brand-title">UniAssist <span class="brand-pill">AI</span></span>
+            <span class="brand-sub">University Student Support</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Student profile card -->
+      <div class="student-card" id="studentCard" title="Click to edit student info">
+        <div class="student-avatar" id="studentAvatar">RD</div>
+        <div class="student-details">
+          <div class="student-name" id="studentNameDisplay">Ravi Dahiya</div>
+          <div class="student-id" id="studentIdDisplay">Reg ID: 22BCS1014</div>
+        </div>
+        <button class="student-edit-btn" id="editProfileBtn" aria-label="Edit Profile">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M12 20h9M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/>
+          </svg>
+        </button>
+      </div>
+
+      <!-- Category Filter Tabs -->
+      <div class="category-section">
+        <div class="section-label">Knowledge Category</div>
+        <div class="category-pills">
+          <button class="cat-pill active" data-category="all">All</button>
+          <button class="cat-pill" data-category="academic">Academic</button>
+          <button class="cat-pill" data-category="hostel">Hostel</button>
+          <button class="cat-pill" data-category="fees">Fees</button>
+          <button class="cat-pill" data-category="examination">Exams</button>
+          <button class="cat-pill" data-category="scholarships">Scholarships</button>
+        </div>
+      </div>
+
+      <!-- Quick topic navigations -->
+      <nav class="sidebar-nav" id="sidebarNav">
+        <div class="section-label">Quick Policy Queries</div>
+        <div class="topic-list" id="topicList">
+          <button class="topic-chip" data-cat="academic" data-prompt="What is the minimum attendance percentage required to appear in the end-term examination?">
+            <span class="chip-icon">📋</span>
+            <span class="chip-text">75% Attendance Rule</span>
+          </button>
+          <button class="topic-chip" data-cat="academic" data-prompt="How do I apply for a medical leave or condonation of attendance?">
+            <span class="chip-icon">🏥</span>
+            <span class="chip-text">Medical Leave & Condonation</span>
+          </button>
+          <button class="topic-chip" data-cat="hostel" data-prompt="What is the procedure and eligibility to change my hostel room or block?">
+            <span class="chip-icon">🏠</span>
+            <span class="chip-text">Hostel Room Change</span>
+          </button>
+          <button class="topic-chip" data-cat="fees" data-prompt="What is the semester fee payment deadline and fine structure for late payment?">
+            <span class="chip-icon">💳</span>
+            <span class="chip-text">Fee Deadlines & Late Fines</span>
+          </button>
+          <button class="topic-chip" data-cat="examination" data-prompt="What is the procedure and fee for applying for a reappear exam or re-evaluation?">
+            <span class="chip-icon">📝</span>
+            <span class="chip-text">Reappear & Re-evaluation</span>
+          </button>
+          <button class="topic-chip" data-cat="scholarships" data-prompt="Who is eligible for merit-based and government scholarships, and what documents are required?">
+            <span class="chip-icon">🎓</span>
+            <span class="chip-text">Scholarship Eligibility</span>
+          </button>
+        </div>
+      </nav>
+
+      <!-- Sidebar footer -->
+      <div class="sidebar-footer">
+        <button class="btn-new-chat" id="newChatBtn">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 5v14M5 12h14"/>
+          </svg>
+          New Conversation
+        </button>
+
+        <div class="status-card" id="statusCard" role="button" tabindex="0" title="Click to view Knowledge Base Stats">
+          <div class="status-indicator">
+            <span class="status-dot" id="statusDot"></span>
+            <span class="status-text" id="statusText">Checking System...</span>
+          </div>
+          <svg class="status-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <polyline points="9 18 15 12 9 6"></polyline>
+          </svg>
+        </div>
+      </div>
+    </aside>
+
+    <!-- ── Main Chat Canvas ─────────────────────────────────────────── -->
+    <main class="main" id="main">
+      <!-- Top app navigation bar -->
+      <header class="topbar">
+        <div class="topbar-left">
+          <button class="icon-btn mobile-menu-btn" id="hamburger" aria-label="Toggle Sidebar">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <line x1="3" y1="12" x2="21" y2="12"></line>
+              <line x1="3" y1="6" x2="21" y2="6"></line>
+              <line x1="3" y1="18" x2="21" y2="18"></line>
+            </svg>
+          </button>
+          <div class="channel-info">
+            <span class="channel-title">Official Student Knowledge Base</span>
+            <span class="channel-badge" id="activeCategoryBadge">All Categories</span>
+          </div>
+        </div>
+
+        <div class="topbar-right">
+          <button class="topbar-btn" id="rmsHelpBtn" title="How RMS Escalation Works">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="12" cy="12" r="10"></circle>
+              <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"></path>
+              <line x1="12" y1="17" x2="12.01" y2="17"></line>
+            </svg>
+            <span>RMS Guide</span>
+          </button>
+          <button class="topbar-btn" id="kbStatsBtn" title="Knowledge Base Metrics">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path>
+              <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path>
+            </svg>
+            <span>Knowledge Base</span>
+          </button>
+        </div>
+      </header>
+
+      <!-- Chat scroll area -->
+      <div class="chat-viewport" id="chatViewport">
+        <!-- Welcome Hero View -->
+        <div class="welcome-container" id="welcomeContainer">
+          <div class="welcome-hero">
+            <div class="hero-glow"></div>
+            <div class="hero-badge">
+              <span class="sparkle">✨</span> Verified University Knowledge Layer
+            </div>
+            <h1 class="hero-title">
+              What can I assist you with, <span class="student-name-hero" id="heroStudentName">Student</span>?
+            </h1>
+            <p class="hero-subtitle">
+              Get instant, trustworthy answers sourced directly from official university regulations, policies, and academic guidelines with strict verification.
+            </p>
+
+            <!-- Quick categorized starter cards -->
+            <div class="starter-grid">
+              <div class="starter-card" data-prompt="What is the minimum attendance requirement to appear for exams and what is the condonation process?">
+                <div class="starter-icon" style="background: rgba(59, 130, 246, 0.15); color: #3b82f6;">📊</div>
+                <div class="starter-info">
+                  <h3>Attendance & Leaves</h3>
+                  <p>75% criteria, medical leave submission, and debarment rules.</p>
+                </div>
+              </div>
+
+              <div class="starter-card" data-prompt="What are the hostel allotment guidelines, late entry rules, and room change procedures?">
+                <div class="starter-icon" style="background: rgba(168, 85, 247, 0.15); color: #a855f7;">🏠</div>
+                <div class="starter-info">
+                  <h3>Hostel & Facilities</h3>
+                  <p>Room allocation, curfew hours, visitor policies, and block changes.</p>
+                </div>
+              </div>
+
+              <div class="starter-card" data-prompt="What is the semester fee payment schedule, fine for delayed payment, and refund policy?">
+                <div class="starter-icon" style="background: rgba(34, 197, 94, 0.15); color: #22c55e;">💳</div>
+                <div class="starter-info">
+                  <h3>Fees & Deadlines</h3>
+                  <p>Tuition breakdown, late fee penalties, installment options.</p>
+                </div>
+              </div>
+
+              <div class="starter-card" data-prompt="How do I register for reappear exams, and what is the procedure for answer sheet re-evaluation?">
+                <div class="starter-icon" style="background: rgba(245, 158, 11, 0.15); color: #f59e0b;">📝</div>
+                <div class="starter-info">
+                  <h3>Exams & Grading</h3>
+                  <p>Reappear applications, CGPA calculation, re-checking rules.</p>
+                </div>
+              </div>
+            </div>
+
+            <!-- Hinglish / Multi-lingual callout -->
+            <div class="hinglish-pill">
+              <span class="pill-dot"></span>
+              Supports natural queries & Hinglish: <em>"attendance short hai kya karun"</em>, <em>"fees last date kab hai"</em>
+            </div>
+          </div>
+        </div>
+
+        <!-- Chat messages container -->
+        <div class="messages-container" id="messagesContainer"></div>
+      </div>
+
+      <!-- Bottom query input bar -->
+      <div class="input-panel">
+        <div class="input-panel-wrapper">
+          <!-- Suggestion pills row -->
+          <div class="quick-suggestion-bar" id="quickSuggestionBar">
+            <button class="suggest-chip" data-prompt="attendence short hai kya kru">
+              ⚡ "attendence short hai kya kru"
+            </button>
+            <button class="suggest-chip" data-prompt="How do I get a Bonafide Certificate?">
+              📜 Bonafide Certificate
+            </button>
+            <button class="suggest-chip" data-prompt="What are the rules for merit scholarship renewal?">
+              🏆 Scholarship Renewal
+            </button>
+          </div>
+
+          <!-- Main Textarea Container -->
+          <div class="input-box-container">
+            <textarea
+              id="queryInput"
+              class="query-textarea"
+              placeholder="Ask any university query in English or Hinglish... (Shift + Enter for new line)"
+              rows="1"
+              maxlength="2000"
+              autocomplete="off"
+            ></textarea>
+
+            <button class="send-action-btn" id="sendBtn" aria-label="Send query" disabled>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                <line x1="22" y1="2" x2="11" y2="13"></line>
+                <polygon points="22 2 15 22 11 13 2 9 22 2"></polygon>
+              </svg>
+            </button>
+          </div>
+
+          <!-- Disclaimers footer -->
+          <div class="input-footer-meta">
+            <span class="meta-item">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+              </svg>
+              Verified against Official Documents
+            </span>
+            <span class="meta-separator">•</span>
+            <span class="meta-item">Unresolved or student-account queries escalate to RMS</span>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <!-- ── Modal: Student Profile ───────────────────────────────────────── -->
+  <div class="modal-overlay" id="profileModal">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div class="modal-title-group">
+          <h3>Student Profile Configuration</h3>
+          <p>Customize your identity to simulate personalized student support.</p>
+        </div>
+        <button class="modal-close-btn" id="closeProfileModal">&times;</button>
+      </div>
+      <form id="profileForm" class="modal-form">
+        <div class="form-group">
+          <label for="studentNameInput">Full Name</label>
+          <input type="text" id="studentNameInput" required placeholder="e.g. Ravi Dahiya" />
+        </div>
+        <div class="form-group">
+          <label for="studentIdInput">Registration / Student ID</label>
+          <input type="text" id="studentIdInput" required placeholder="e.g. 22BCS1014" />
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label for="studentDeptInput">Department / School</label>
+            <input type="text" id="studentDeptInput" placeholder="e.g. Computer Science" value="School of Computer Science" />
+          </div>
+          <div class="form-group">
+            <label for="studentSemInput">Current Semester</label>
+            <input type="text" id="studentSemInput" placeholder="e.g. Semester 5" value="Semester 5" />
+          </div>
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="btn-secondary" id="cancelProfileBtn">Cancel</button>
+          <button type="submit" class="btn-primary">Save Profile</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ── Modal: Knowledge Base Health Stats ───────────────────────────── -->
+  <div class="modal-overlay" id="statsModal">
+    <div class="modal-card stats-modal-card">
+      <div class="modal-header">
+        <div class="modal-title-group">
+          <h3>Knowledge Base & Vector Store Status</h3>
+          <p>Active ingestion statistics powering the hybrid RAG retrieval engine.</p>
+        </div>
+        <button class="modal-close-btn" id="closeStatsModal">&times;</button>
+      </div>
+      <div class="stats-modal-body" id="statsModalBody">
+        <div class="stats-grid">
+          <div class="stat-box">
+            <div class="stat-number" id="modalChunkCount">—</div>
+            <div class="stat-label">Vector Chunks</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-number" id="modalDocCount">—</div>
+            <div class="stat-label">Indexed Documents</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-number" id="modalStatusBadge">ONLINE</div>
+            <div class="stat-label">RAG Engine</div>
+          </div>
+        </div>
+
+        <div class="stats-detail-section">
+          <h4>Configured Categories</h4>
+          <div class="categories-tag-list" id="modalCategoriesList">
+            <span class="cat-tag">academic</span>
+            <span class="cat-tag">examination</span>
+            <span class="cat-tag">fees</span>
+            <span class="cat-tag">hostel</span>
+            <span class="cat-tag">scholarships</span>
+            <span class="cat-tag">general</span>
+          </div>
+        </div>
+
+        <div class="rag-pipeline-info">
+          <h4>Retrieval Architecture</h4>
+          <div class="pipeline-flow">
+            <span class="step-badge">Hinglish Preprocessor</span> →
+            <span class="step-badge">BM25 + Semantic</span> →
+            <span class="step-badge">RRF Merge</span> →
+            <span class="step-badge">Cross-Encoder Reranker</span> →
+            <span class="step-badge">Gemini Flash</span>
+          </div>
+        </div>
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="btn-primary" id="refreshStatsBtn">Refresh Stats</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── Modal: RMS Escalation Guide ──────────────────────────────────── -->
+  <div class="modal-overlay" id="rmsGuideModal">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div class="modal-title-group">
+          <h3>University RMS Escalation Protocol</h3>
+          <p>How the AI coordinates with the Request Management System.</p>
+        </div>
+        <button class="modal-close-btn" id="closeRmsModal">&times;</button>
+      </div>
+      <div class="rms-guide-content">
+        <div class="guide-step">
+          <div class="step-num">1</div>
+          <div class="step-body">
+            <h4>Level 1: AI Instant Policy Retrieval</h4>
+            <p>Answers standard queries from official university policy documents with mandatory citations.</p>
+          </div>
+        </div>
+        <div class="guide-step">
+          <div class="step-num">2</div>
+          <div class="step-body">
+            <h4>Level 2: Soft Advisory for Ambiguous Queries</h4>
+            <p>If queries have medium confidence, the AI provides the closest excerpt but asks you to verify with the department.</p>
+          </div>
+        </div>
+        <div class="guide-step">
+          <div class="step-num">3</div>
+          <div class="step-body">
+            <h4>Level 3: Human / RMS Escalation</h4>
+            <p>For account-specific complaints (scholarship not credited, fee dispute, grade discrepancy), the system directs you directly to the appropriate RMS faculty desk.</p>
+          </div>
+        </div>
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="btn-primary" id="ackRmsBtn">Got It</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification Container -->
+  <div class="toast-container" id="toastContainer"></div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
