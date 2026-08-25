@@ -7,5 +7,4 @@ __pycache__
 .env
 scratch
 logs/*.jsonl
-vector_store/
 evaluation/results_*.json
