@@ -47,10 +47,19 @@ const ackRmsBtn           = document.getElementById('ackRmsBtn');
 
 const toastContainer      = document.getElementById('toastContainer');
 
+// ── Server Warm-up (Render free tier cold-start prevention) ────────────────
+async function warmupServer() {
+  // Silently ping /api/health so Render wakes the container before the
+  // student types their first message. Swallows all errors (fire-and-forget).
+  try {
+    await fetch(`${API_BASE}/api/health`, { method: 'GET', signal: AbortSignal.timeout(30000) });
+  } catch (_) { /* ignore — server may still be waking */ }
+}
+
 // ── Lifecycle Initialization ────────────────────────────────────────────────
 document.addEventListener('DOMContentLoaded', () => {
   renderStudentProfile();
-  checkSystemHealth();
+  warmupServer();          // kick off silent warm-up immediately
   initTextareaAutoResize();
 
   // Sidebar Category Filter Buttons
@@ -302,11 +311,38 @@ async function sendMessage(text) {
       message: text.trim()
     };
 
-    const res = await fetch(`${API_BASE}/api/chat`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload)
-    });
+    // ── Retry-with-warmup for Render free tier cold starts ──────────────────
+    // On 502/503/504 the server is waking up. Retry up to 3 times with a
+    // 5-second delay, showing a friendly warming-up message in the meantime.
+    const MAX_RETRIES = 3;
+    const RETRY_DELAY_MS = 5000;
+    let res = null;
+
+    for (let attempt = 1; attempt <= MAX_RETRIES; attempt++) {
+      try {
+        res = await fetch(`${API_BASE}/api/chat`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+      } catch (networkErr) {
+        if (attempt === MAX_RETRIES) throw networkErr;
+        showToast(`Server is waking up… retrying (${attempt}/${MAX_RETRIES})`, 'info');
+        await new Promise(r => setTimeout(r, RETRY_DELAY_MS));
+        continue;
+      }
+
+      if (res.status === 502 || res.status === 503 || res.status === 504) {
+        if (attempt === MAX_RETRIES) {
+          throw new Error('Server is currently starting up. Please wait ~30 seconds and try again.');
+        }
+        showToast(`Server is warming up… retrying in ${RETRY_DELAY_MS / 1000}s (${attempt}/${MAX_RETRIES})`, 'info');
+        await new Promise(r => setTimeout(r, RETRY_DELAY_MS));
+        continue;
+      }
+
+      break; // success or non-retryable error
+    }
 
     if (!res.ok) {
       if (res.status === 429) {
