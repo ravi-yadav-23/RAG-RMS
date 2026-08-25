@@ -37,8 +37,8 @@ CHUNK_SIZE: int = int(os.getenv("CHUNK_SIZE", "500"))
 CHUNK_OVERLAP: int = int(os.getenv("CHUNK_OVERLAP", "100"))
 
 # ── Retrieval ────────────────────────────────────────────────────────────────
-TOP_K_RETRIEVAL: int = int(os.getenv("TOP_K_RETRIEVAL", "8"))
-TOP_K_RERANK: int = int(os.getenv("TOP_K_RERANK", "3"))
+TOP_K_RETRIEVAL: int = int(os.getenv("TOP_K_RETRIEVAL", "12"))
+TOP_K_RERANK: int = int(os.getenv("TOP_K_RERANK", "5"))
 CONFIDENCE_THRESHOLD: float = float(os.getenv("CONFIDENCE_THRESHOLD", "0.45"))
 HIGH_CONFIDENCE_THRESHOLD: float = float(os.getenv("HIGH_CONFIDENCE_THRESHOLD", "0.75"))
 
@@ -49,9 +49,9 @@ BM25_TOP_K: int = int(os.getenv("BM25_TOP_K", "20"))
 # ── Reranker thresholds (cross-encoder logit → sigmoid → 0-1) ────────────────
 # Use sigmoid(raw_logit) to normalise. These defaults are calibrated for
 # ms-marco-MiniLM-L-6-v2 on university-policy-style queries.
-RERANK_HIGH_THRESHOLD: float = float(os.getenv("RERANK_HIGH_THRESHOLD", "0.50"))
-RERANK_MEDIUM_THRESHOLD: float = float(os.getenv("RERANK_MEDIUM_THRESHOLD", "0.01"))
-RERANK_GAP_THRESHOLD: float = float(os.getenv("RERANK_GAP_THRESHOLD", "0.05"))
+RERANK_HIGH_THRESHOLD: float = float(os.getenv("RERANK_HIGH_THRESHOLD", "0.72"))
+RERANK_MEDIUM_THRESHOLD: float = float(os.getenv("RERANK_MEDIUM_THRESHOLD", "0.45"))
+RERANK_GAP_THRESHOLD: float = float(os.getenv("RERANK_GAP_THRESHOLD", "0.10"))
 
 # ── API ──────────────────────────────────────────────────────────────────────
 API_HOST: str = os.getenv("API_HOST", "127.0.0.1")
@@ -72,12 +72,13 @@ ALLOWED_ORIGINS: list[str] = [o.strip() for o in _raw_origins.split(",") if o.st
 DOCUMENTS_ROOT: str = os.getenv("DOCUMENTS_ROOT", "")
 
 # ── Rate Limiting (slowapi / limits format) ──────────────────────────────────
-# Default: 10 questions per 24 hours per user/IP
-CHAT_RATE_LIMIT: str = os.getenv("CHAT_RATE_LIMIT", "10/day")
+# Default: 60 questions per day per student/user
+CHAT_RATE_LIMIT: str = os.getenv("CHAT_RATE_LIMIT", "60/day")
 INGEST_RATE_LIMIT: str = os.getenv("INGEST_RATE_LIMIT", "10/hour")
 
-# ── Session ──────────────────────────────────────────────────────────────────
-SESSION_MEMORY_PAIRS: int = int(os.getenv("SESSION_MEMORY_PAIRS", "3"))
+# ── Session Memory (Number of turn pairs retained for context) ───────────────
+SESSION_MEMORY_PAIRS: int = int(os.getenv("SESSION_MEMORY_PAIRS", "8"))
+
 
 # ── Supported document categories ────────────────────────────────────────────
 DOCUMENT_CATEGORIES = [

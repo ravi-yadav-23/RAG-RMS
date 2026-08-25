@@ -42,17 +42,22 @@ These decisions were made deliberately. Do NOT change them without explicit user
 | **Architecture** | **Agentic Tool-Calling RAG** (`search_university_documents`) | Gemini natively resolves conversational pronouns ("these things", "without winning") across multi-turn history. Skips DB searches on chitchat/greetings. |
 | **LLM** | Gemini Flash-Lite / Flash (`gemini-3.5-flash-lite`) | Cost & Quota: 10k students × 5q/day = 50k queries/day. Free/Production tier reliability without experimental 20 RPD caps. |
 | **Vector DB** | ChromaDB (local, no server) | Free, simple, no infrastructure. Sufficient for Stage 1. |
-| **Retrieval Tool** | **Hybrid: BM25 + Semantic, merged via RRF** | Semantic alone misses exact matches like `"75%"`, `"CGPA"`, `"Section 4.2"`. BM25 catches those. |
-| **Reranker** | `cross-encoder/ms-marco-MiniLM-L-6-v2` | Cross-encoder reads query+chunk together — much more accurate than bi-encoder alone. |
-| **Confidence** | Calibrated Sigmoid Score ($\ge 0.80$ = High) | Multi-chunk high relevance ($\ge 0.80$) is marked High Confidence. Score gap is only evaluated for borderline matches (0.45–0.80). |
+| **Ingestion** | **Layout-Aware Parsing** (`pymupdf4llm`) | Preserves structured Markdown tables (`\| Col \|`). University policies have complex eligibility grids; flattening text causes row/column hallucinations. |
+| **Chunking** | **Contextual Prepending + Sentence Boundary** | Prepends `[Document: <name> \| Category: <cat>]` to every chunk so dense retrieval retains global document context. Sentence-boundary prevents broken clauses. |
+| **Retrieval Tool** | **Dual-Path Step-Back Hybrid Search + Multi-List RRF** | Combines literal queries + abstract step-back queries across BM25 and Semantic search, merged via Multi-List RRF. Catches exact keywords and governing policy concepts. |
+| **Reranker** | `cross-encoder/ms-marco-MiniLM-L-6-v2` | Cross-encoder scores query + chunk together. Evaluates max logit across specific and step-back representations. |
+| **Confidence** | **Calibrated Sigmoid Score** ($\ge 0.80$ = High) | Maps `ms-marco` raw logits smoothly to $[0, 1]$. Score gap is evaluated for borderline matches (0.45–0.80). |
+| **Boundary Reasoning** | **Grounded Policy Ineligibility Evaluation** | When a student's achievement falls outside policy thresholds (e.g. top 1500 vs top 3 required), AI reasons through the rule and explains ineligibility with citations. |
+| **Guardrails** | **Pre-flight Academic Integrity Filter** | Intercepts attendance bypass, proxy schemes, exam leaks, and prompt injections before calling LLM tools. |
+| **Telemetry** | **Query Analytics & Knowledge Gap Logger** | Anonymized JSONL telemetry (`logs/query_analytics.jsonl`) tracks response times, escalations, and ungrounded queries for university admins (`GET /api/admin/analytics`). |
 | **System prompt** | `system_instruction=` in `GenerativeModel()` | NOT in user message turn. Injecting system prompt into user message = prompt injection vulnerability. |
 | **Offline HF** | `HF_HUB_OFFLINE=1` & `TRANSFORMERS_OFFLINE=1` | Embedding and Cross-Encoder load 100% offline from local cache, preventing HuggingFace network timeout delays. |
-| **Chunking** | Sentence-boundary overlap, heading prepend | Word-boundary overlap breaks sentences. Headings must stay attached to their content. |
 | **Async** | `asyncio.to_thread(ask, ...)` in chat endpoint | RAG pipeline is CPU-bound. Calling it synchronously blocks the entire event loop. |
 | **Session cleanup** | Background `asyncio.create_task` every 30 min | Sessions accumulate forever without cleanup. The task runs in `lifespan`. |
 | **File hashing** | SHA-256 (not MD5) | MD5 is cryptographically broken. |
 | **Auth** | `X-Admin-Key` header with `hmac.compare_digest` | Constant-time comparison prevents timing attacks. |
 | **Path traversal** | `_safe_resolve()` in ingest route | Confines document access to `DOCUMENTS_ROOT`. |
+
 
 ---
 
@@ -60,22 +65,24 @@ These decisions were made deliberately. Do NOT change them without explicit user
 
 ```
 rag/
+  query_processor.py   Normalization, Hinglish mapping, and Step-Back Query Abstraction
   bm25_index.py        In-memory BM25 keyword index (thread-safe, lazy-build)
-  retriever.py         Hybrid search: BM25 + semantic → RRF merge
-  reranker.py          Cross-encoder reranking + sigmoid confidence assessment
-  context_builder.py   Holds SYSTEM_PROMPT with mandatory citation rule & escalation fallback
+  retriever.py         Dual-path hybrid search: BM25 + semantic → Multi-List RRF merge
+  reranker.py          Cross-encoder reranking + calibrated sigmoid confidence assessment
+  context_builder.py   Holds SYSTEM_PROMPT with boundary reasoning & safety guardrails
   llm.py               Agentic RAG engine: Gemini with native search_university_documents tool
 ingestion/
-  loader.py            Document loading (PDF/DOCX/XLSX/PPTX/HTML/TXT)
-  chunker.py           Sentence-boundary chunking with heading detection
+  loader.py            Layout-aware PDF loading (pymupdf4llm) + DOCX/XLSX/PPTX/HTML/TXT
+  chunker.py           Sentence-boundary chunking with contextual header prepending
   embedder.py          Sentence-transformers embedding + ChromaDB storage
   ocr.py               OCR for scanned PDFs (per-page, not range-based)
 api/
   auth.py              X-Admin-Key middleware
+  analytics.py         Query telemetry, response latency, and knowledge gap logger
   main.py              FastAPI app + lifespan (session cleanup background task)
   models.py            Pydantic models (ChatRequest, ChatResponse with sources field)
-  routes/chat.py       POST /api/chat — uses asyncio.to_thread
-  routes/ingest.py     POST /api/ingest — admin-only with path traversal protection
+  routes/chat.py       POST /api/chat & /api/chat/stream — uses asyncio.to_thread
+  routes/ingest.py     POST /api/ingest & GET /api/admin/analytics
   session.py           In-memory session store
 evaluation/
   eval.py              Full evaluation harness (per-category, 5 metrics)

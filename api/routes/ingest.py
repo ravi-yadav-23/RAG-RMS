@@ -144,12 +144,55 @@ async def ingest(
     )
 
 
-@router.get("/stats", response_model=StatsResponse)
-async def get_stats(_: None = Depends(require_admin_key)):  # ← admin only
+@router.delete("/ingest/document/{file_name}")
+async def delete_document(
+    file_name: str,
+    _: None = Depends(require_admin_key),  # ← admin only
+):
     """
-    Get current vector DB statistics.
+    Delete all chunks associated with a specific file from ChromaDB.
+    Allows updating/removing single documents without wiping the whole database.
+    """
+    collection = get_collection()
+    existing = collection.get(where={"file_name": file_name})
+    if not existing or not existing.get("ids"):
+        raise HTTPException(status_code=404, detail=f"No chunks found for document: {file_name}")
 
+    count = len(existing["ids"])
+    collection.delete(where={"file_name": file_name})
+
+    return {
+        "status": "deleted",
+        "file_name": file_name,
+        "chunks_deleted": count,
+    }
+
+
+@router.get("/stats", response_model=StatsResponse)
+async def stats(
+    _: None = Depends(require_admin_key),  # ← admin only
+):
+    """
+    Return vector DB statistics.
     **Requires** `X-Admin-Key` header.
     """
-    stats = get_db_stats()
-    return StatsResponse(**stats)
+    db_stats = get_db_stats()
+    return StatsResponse(
+        total_chunks=db_stats["total_chunks"],
+        categories=db_stats["categories"],
+        documents=db_stats["documents"],
+    )
+
+
+@router.get("/admin/analytics")
+async def get_analytics(
+    limit: int = 1000,
+    _: None = Depends(require_admin_key),  # ← admin only
+):
+    """
+    Return query analytics, knowledge gaps, escalation rates, and most-cited docs.
+    **Requires** `X-Admin-Key` header.
+    """
+    from api.analytics import get_analytics_summary
+    return get_analytics_summary(limit=limit)
+

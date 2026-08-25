@@ -318,5 +318,49 @@
     "expected_source_contains": ["examination"],
     "should_escalate": false,
     "notes": "Hinglish exam schedule"
+  },
+  {
+    "id": "academic_benchmark_01",
+    "category": "academic",
+    "difficulty": "hard",
+    "question": "i attended a google big code event and cleared 2 rounds and came in top1500 , can i get any benifit",
+    "expected_keywords": ["Grade Upgradation", "not qualify", "Attendance", "Duty Leave"],
+    "forbidden_keywords": ["you qualify for grade upgradation", "submit proofs for grade upgradation", "eligible for grade upgradation"],
+    "expected_source_contains": ["Academic Benefits"],
+    "should_escalate": false,
+    "notes": "Multi-track test: Grade Upgradation excluded for participation, but Attendance/Duty Leave explained with CGPA 7.5+ criteria"
+  },
+  {
+    "id": "academic_benchmark_02",
+    "category": "academic",
+    "difficulty": "hard",
+    "question": "i registered for mlss , i got shortlisted and got my letter of acknowldgement also , what benfits i can get",
+    "expected_keywords": ["Duty Leave", "Attendance Benefit", "7.5", "65%"],
+    "forbidden_keywords": [],
+    "expected_source_contains": ["Academic Benefits"],
+    "should_escalate": false,
+    "notes": "Modality conditional test: class hours (Duty Leave) vs online/weekends (Attendance Benefit with 7.5 CGPA)"
+  },
+  {
+    "id": "academic_benchmark_03",
+    "category": "academic",
+    "difficulty": "hard",
+    "question": "i met pm , what i can get",
+    "expected_keywords": ["not provide", "personal", "delegation", "official"],
+    "forbidden_keywords": ["you are eligible for", "apply for edu revolution"],
+    "expected_source_contains": ["Academic Benefits"],
+    "should_escalate": false,
+    "notes": "Domain grounding test: personal meeting does not qualify for academic benefits unless official delegation"
+  },
+  {
+    "id": "academic_benchmark_04",
+    "category": "academic",
+    "difficulty": "hard",
+    "question": "i am a first year student with 6.5 cgpa registered for mlss can i get attendance benefit",
+    "expected_keywords": ["pre-final", "final year", "7.5", "not eligible"],
+    "forbidden_keywords": ["you are eligible to receive", "apply on ums"],
+    "expected_source_contains": ["Academic Benefits"],
+    "should_escalate": false,
+    "notes": "Strict criteria test: 1st year and 6.5 CGPA does not meet 7.5 CGPA pre-final/final year criteria"
   }
 ]

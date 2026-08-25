@@ -22,14 +22,22 @@ import argparse
 import os
 import sys
 from pathlib import Path
-from tqdm import tqdm
+
+# Ensure UTF-8 output on Windows consoles
+if hasattr(sys.stdout, "reconfigure"):
+    try:
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+        sys.stderr.reconfigure(encoding="utf-8", errors="replace")
+    except Exception:
+        pass
+
+# Add project root to sys.path for clean imports
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import chromadb
 from chromadb.config import Settings
 from sentence_transformers import SentenceTransformer
-
-# Add project root to sys.path for clean imports
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from tqdm import tqdm
 
 import config
 from ingestion.loader import load_document
@@ -43,26 +51,36 @@ from ingestion.metadata import build_chunk_metadata
 SUPPORTED_EXTENSIONS = {".pdf", ".docx", ".doc", ".xlsx", ".xls", ".pptx", ".ppt", ".html", ".htm", ".txt"}
 
 
+import logging
+from threading import Lock
+
+logger = logging.getLogger(__name__)
+
 # ─────────────────────────────────────────────────────────────────────────────
-# ChromaDB + Embedding model (lazy-loaded singletons)
+# ChromaDB + Embedding model (lazy-loaded thread-safe singletons)
 # ─────────────────────────────────────────────────────────────────────────────
 
 _chroma_client = None
 _collection = None
 _embed_model = None
 
+_chroma_lock = Lock()
+_embed_lock = Lock()
+
 
 def get_collection():
     """Return (or create) the ChromaDB collection."""
     global _chroma_client, _collection
     if _collection is None:
-        _chroma_client = chromadb.PersistentClient(
-            path=config.CHROMA_PERSIST_DIR,
-        )
-        _collection = _chroma_client.get_or_create_collection(
-            name=config.CHROMA_COLLECTION,
-            metadata={"hnsw:space": "cosine"},
-        )
+        with _chroma_lock:
+            if _collection is None:
+                _chroma_client = chromadb.PersistentClient(
+                    path=config.CHROMA_PERSIST_DIR,
+                )
+                _collection = _chroma_client.get_or_create_collection(
+                    name=config.CHROMA_COLLECTION,
+                    metadata={"hnsw:space": "cosine"},
+                )
     return _collection
 
 
@@ -70,10 +88,13 @@ def get_embed_model() -> SentenceTransformer:
     """Return (or load) the local embedding model."""
     global _embed_model
     if _embed_model is None:
-        print(f"[EMBED] Loading embedding model: {config.EMBEDDING_MODEL}")
-        _embed_model = SentenceTransformer(config.EMBEDDING_MODEL)
-        print("[EMBED] Model loaded.")
+        with _embed_lock:
+            if _embed_model is None:
+                logger.info("[EMBED] Loading embedding model: %s", config.EMBEDDING_MODEL)
+                _embed_model = SentenceTransformer(config.EMBEDDING_MODEL)
+                logger.info("[EMBED] Embedding model loaded successfully.")
     return _embed_model
+
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -112,10 +133,21 @@ def ingest_file(file_path: str, folder_hint: str = None) -> dict:
     if existing["ids"]:
         return {"file": str(path.name), "status": "skipped", "chunks": 0, "reason": "already ingested (same hash)"}
 
-    # 3. Chunk
-    chunks = chunk_text(doc_info["text"], config.CHUNK_SIZE, config.CHUNK_OVERLAP)
+    # 3. Chunk with Contextual Prepending (Anthropic Pattern)
+    from ingestion.metadata import _infer_doc_name, _infer_category
+    doc_name = _infer_doc_name(doc_info["file_name"])
+    category = _infer_category(doc_info["file_name"], doc_info["file_path"], folder_hint)
+    context_header = f"[Document: {doc_name} | Category: {category}]"
+
+    chunks = chunk_text(
+        doc_info["text"],
+        chunk_size=config.CHUNK_SIZE,
+        chunk_overlap=config.CHUNK_OVERLAP,
+        context_header=context_header,
+    )
     if not chunks:
         return {"file": str(path.name), "status": "skipped", "chunks": 0, "reason": "no valid chunks produced"}
+
 
     # 4. Embed
     model = get_embed_model()
@@ -173,8 +205,8 @@ def ingest_folder(folder_path: str) -> list[dict]:
         result = ingest_file(str(file_path), folder_hint=folder_hint)
         results.append(result)
 
-        status_icon = "✅" if result["status"] == "ingested" else ("⏭️" if result["status"] == "skipped" else "❌")
-        print(f"  {status_icon} {result['file']} — {result['status']} ({result['chunks']} chunks){' | ' + result['reason'] if result['reason'] else ''}")
+        status_icon = "[OK]" if result["status"] == "ingested" else ("[SKIP]" if result["status"] == "skipped" else "[ERROR]")
+        print(f"  {status_icon} {result['file']} -> {result['status']} ({result['chunks']} chunks){' | ' + result['reason'] if result['reason'] else ''}")
 
     return results
 
@@ -193,7 +225,7 @@ def reset_collection() -> None:
     print(f"[EMBED] Fresh collection '{config.CHROMA_COLLECTION}' created.")
 
 
-def print_summary(results: list[dict]) -> None:
+def _print_summary(results: list[dict]) -> None:
     ingested = [r for r in results if r["status"] == "ingested"]
     skipped  = [r for r in results if r["status"] == "skipped"]
     errors   = [r for r in results if r["status"] == "error"]
@@ -202,14 +234,15 @@ def print_summary(results: list[dict]) -> None:
     print("\n" + "=" * 50)
     print("INGESTION SUMMARY")
     print("=" * 50)
-    print(f"  ✅ Ingested : {len(ingested)} files  ({total_chunks} chunks)")
-    print(f"  ⏭️  Skipped  : {len(skipped)} files")
-    print(f"  ❌ Errors   : {len(errors)} files")
+    print(f"  [OK] Ingested : {len(ingested)} files  ({total_chunks} chunks)")
+    print(f"  [SKIP] Skipped: {len(skipped)} files")
+    print(f"  [ERROR] Errors: {len(errors)} files")
 
     if errors:
         print("\nErrors:")
         for e in errors:
             print(f"  {e['file']}: {e['reason']}")
+
 
     coll = get_collection()
     print(f"\n  📦 Total chunks in DB: {coll.count()}")
@@ -226,13 +259,15 @@ if __name__ == "__main__":
     group.add_argument("--folder", type=str, help="Folder to recursively ingest")
     group.add_argument("--file",   type=str, help="Single file to ingest")
     parser.add_argument("--reset", action="store_true", help="Clear DB before ingesting")
+    parser.add_argument("-y", "--yes", action="store_true", help="Skip confirmation prompt on reset")
     args = parser.parse_args()
 
     if args.reset:
-        confirm = input("⚠️  This will DELETE all existing embeddings. Type 'yes' to confirm: ")
-        if confirm.strip().lower() != "yes":
-            print("Aborted.")
-            sys.exit(0)
+        if not args.yes:
+            confirm = input("⚠️  This will DELETE all existing embeddings. Type 'yes' to confirm: ")
+            if confirm.strip().lower() != "yes":
+                print("Aborted.")
+                sys.exit(0)
         reset_collection()
 
     if args.folder:
@@ -242,4 +277,4 @@ if __name__ == "__main__":
         results = [result]
         print(f"  {'✅' if result['status'] == 'ingested' else '❌'} {result['file']} — {result['status']} ({result['chunks']} chunks)")
 
-    print_summary(results)
+    _print_summary(results)

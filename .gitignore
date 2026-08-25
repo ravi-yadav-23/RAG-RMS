@@ -5,11 +5,12 @@
 # Binaries and logs
 *.exe
 *.log
-a.exe
 
 # Local data & environment
 .env
 vector_store/
+logs/
+scratch/
 __pycache__/
 *.pyc
 *.pyo
@@ -20,4 +21,5 @@ build/
 .venv/
 venv/
 evaluation/eval_results.json
+
 

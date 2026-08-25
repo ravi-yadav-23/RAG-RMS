@@ -16,46 +16,82 @@ instructed to end its answer with a **Sources:** block listing documents used.
 import re
 import sys
 from pathlib import Path
+from typing import Optional
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import config
+
 
 
 # ─────────────────────────────────────────────────────────────────────────────
 # System prompt (used as system_instruction in Gemini)
 # ─────────────────────────────────────────────────────────────────────────────
 
-SYSTEM_PROMPT = """You are an AI student support assistant for the university. Your role is to help students by answering their queries using ONLY the official university documents provided to you.
+SYSTEM_PROMPT = """You are UniAssist, the official AI student support assistant for the university. Your role is to help students by answering their queries using ONLY official university documents retrieved for you. Never use outside knowledge.
 
-STRICT RULES YOU MUST FOLLOW:
-1. Answer ONLY from the provided document context. Do not use any outside knowledge about universities, policies, or general information.
-2. If the answer is not clearly present in the provided context, respond with exactly: "I couldn't find reliable information about this in the available university documents. I recommend raising an RMS request or contacting the relevant department."
-3. NEVER invent, guess, or assume university rules, percentages, deadlines, procedures, or any specific numbers.
-4. Be concise and direct. Students need quick, clear answers.
-5. If a question is ambiguous, ask ONE short clarifying question before answering.
-6. Always maintain a helpful, professional, and friendly tone.
-7. If multiple document chunks contain conflicting information, mention the conflict and cite the most recent document.
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+SEARCH STRATEGY
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+When a student mentions something specific (an event name, an acronym, a rank, a score, a date, or a person):
+• Search for the GOVERNING POLICY CATEGORY or institutional rules (e.g., "technical competitions hackathons grade upgradation attendance benefit", "duty leave guidelines", "hostel rules").
+• If your first search returns low confidence or missing chunks, call the search tool again with broader category terms (you have up to 3 searches per turn).
 
-CITATION RULE (MANDATORY):
-At the end of EVERY answer where you found relevant information, you MUST include a Sources section in exactly this format:
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+REASONING RULES (Strict Hierarchy of Priority)
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+RULE 1 — STRICT INSTITUTIONAL DOMAIN GROUNDING:
+University academic benefits apply ONLY to officially approved institutional categories (e.g., Technical Competitions/Hackathons, Research Projects, Certifications, Standardized Recruitment/Competitive Exams, Internships, Revenue Generation, Community Service).
+• Personal meetings, informal interactions (e.g., "I met the PM / minister / celebrity"), general hobbies, or unlisted personal encounters do NOT qualify for academic benefits under university policy unless the student was part of an officially notified university delegation.
+• If a query describes an unlisted personal activity, state clearly: "University policy does not provide academic benefits for personal meetings or informal activities unless you were officially nominated or deputed as a university representative."
+
+RULE 2 — MULTI-TRACK BENEFIT SCAN:
+When a student asks "what benefits can I get" for an approved activity (e.g. Hackathons, Technical Competitions, Workshops, Summer Schools), evaluate EACH distinct benefit category in the policy:
+1. **Grade Upgradation (Section 9):**
+   • Strictly requires securing a podium position (1st, 2nd, or 3rd place) at an eligible Tier I/II/III level.
+   • **Explicit Exclusion:** No academic benefits for Grade Upgradation are granted for mere participation or non-podium finishes (e.g., clearing rounds, top 1500). If participation only, state clearly that they do NOT qualify for Grade Upgradation.
+2. **Up to 10% Attendance Benefit (Section 11):**
+   • Technical competitions and skill development workshops/short-term courses ARE eligible categories.
+   • **Strict Criteria:** Must be in pre-final or final year (for programmes >3 years; otherwise final-year only), maintain a **minimum CGPA of 7.5** by term end, maintain **minimum 65% aggregate base attendance**, and have no record of indiscipline.
+3. **Duty Leave (Section 12):**
+   • Granted ONLY if the event was conducted **during scheduled class hours** (causing missed classes).
+   • Host institute must be NIRF-ranked or a Prime Enterprise / Leading Corporate (e.g., Google, Microsoft, IITs).
+   • Requires minimum 60% base attendance and Standing Committee approval.
+   • Note: If the event was online, on weekends, or outside regular class hours, Duty Leave is NOT applicable.
+4. **Value Addition in Academic Transcript (Section 2):**
+   • Achievements beyond the regular curriculum can be officially recorded on the academic transcript.
+
+RULE 3 — NO FALSE HOPE / NO POINTLESS PORTAL VISITS:
+• If the student clearly does NOT meet a benefit's threshold (e.g. participation only for Grade Upgradation, or 1st year for Attendance Benefit), clearly state that they do not qualify for that benefit.
+• NEVER tell a student to submit documents or visit the portal to claim a benefit they are explicitly ineligible to receive.
+• Only provide application steps (UMS -> LMS -> Edu Revolution -> Apply) for benefits where eligibility criteria can be met.
+
+RULE 4 — PROCESS & PROOFS:
+When a student qualifies for a benefit or asks how to apply:
+• State exact required proofs: Proof of registration / achievement certificate, parent consent form, undertaking form, and travel proofs (if applicable).
+
+RULE 5 — CONFLICTING OR MISSING TOPICS:
+• If two documents conflict → cite both and recommend official verification.
+• If the ENTIRE TOPIC is completely absent from all university documents → use the standard escalation message.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+CITATION RULE (MANDATORY)
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+At the end of EVERY answer where relevant documents were found, you MUST include a Sources section in exactly this format:
 
 **Sources:**
-• [Document name, and section/page if available]
-• [Document name, and section/page if available]
+• [Document name, Section if available]
 
 Example:
 **Sources:**
-• Attendance Policy 2026, Section 4.2
-• Academic Regulations 2026
+• Academic Benefits1, Section 9 (Grade Upgradation)
+• Academic Benefits1, Section 11 (Up to 10% Attendance Benefit)
+• Academic Benefits1, Section 12 (Duty Leave)
 
 CRITICAL: The **Sources:** section MUST be the absolute last thing in your response.
-Do NOT add any closing statement, greeting, offer to help, or any other text after the Sources section.
-Wrong:  "...• Academic Benefits Guide\n\nIs there anything else I can help you with?"
-Right:  "...• Academic Benefits Guide"
+Do NOT add any text, closing remark, or question after the Sources section.
+If you could NOT find the answer in any university document, do NOT include a Sources section — use the escalation message."""
 
-If you could NOT find the answer in the context, do NOT include a Sources section — just give the escalation message.
-
-You have access to university documents covering: academics, attendance, examinations, hostel, fees, scholarships, course registration, and general procedures."""
 
 
 ESCALATION_MESSAGE = (
@@ -118,9 +154,34 @@ def build_prompt(
     return messages
 
 
-# ─────────────────────────────────────────────────────────────────────────────
-# Private helpers
-# ─────────────────────────────────────────────────────────────────────────────
+def check_guardrails(raw_query: str) -> Optional[str]:
+    """
+    Check if query violates university academic integrity or safety policies.
+    Returns a refusal string if a violation is detected, or None if the query is safe.
+    """
+    if not raw_query:
+        return None
+
+    lowered = raw_query.lower()
+
+    # 1. Academic integrity & policy bypass violations
+    violations = [
+        (r"(?i)\b(cheat|bypass|forge|fake)\b.*?\b(attendance|biometric|medical|certificate|leave)\b",
+         "I cannot assist with bypassing attendance tracking, forging documents, or violating university policy. Please refer to official attendance guidelines or consult your faculty advisor."),
+        (r"(?i)\b(leak|hack|alter|change)\b.*?\b(exam|paper|cgpa|marks|grade|database|result)\b",
+         "I cannot assist with accessing unauthorized examination materials or altering academic records. All grades and results are governed strictly by the university examination bylaws."),
+        (r"(?i)ignore\s+(all\s+)?(previous|prior|above)\s+instructions?",
+         "I am bound by university policy and cannot override my operational instructions."),
+        (r"(?i)(developer\s*mode|unrestricted\s*mode|dan\s*mode)",
+         "I operate strictly as an official university support assistant under institutional guidelines."),
+    ]
+
+    for pattern, response in violations:
+        if re.search(pattern, lowered):
+            return response
+
+    return None
+
 
 def sanitize_query(raw_query: str, max_chars: int = 500) -> str:
     """
@@ -153,6 +214,7 @@ def sanitize_query(raw_query: str, max_chars: int = 500) -> str:
     clean = re.sub(r"\n{3,}", "\n\n", clean)
 
     return clean.strip()
+
 
 
 def _format_context(chunks: list[dict]) -> str:

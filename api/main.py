@@ -9,9 +9,18 @@ Or use the convenience script:
 """
 
 import asyncio
+import logging
 import sys
 from pathlib import Path
 from contextlib import asynccontextmanager
+
+# Configure structured logging for the application
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s [%(levelname)s] [%(name)s] %(message)s",
+    datefmt="%Y-%m-%d %H:%M:%S",
+)
+logger = logging.getLogger("api.main")
 
 # Ensure project root is on the path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -35,6 +44,7 @@ from api.routes.ingest import router as ingest_router
 from api.models import HealthResponse
 from api.session import session_store
 from rag.retriever import get_db_stats
+from rag.llm import verify_gemini_connection
 
 
 # ───────────────────────────────────────────────────────────────────────────────
@@ -43,13 +53,23 @@ from rag.retriever import get_db_stats
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    """Startup: validate config, launch background tasks. Shutdown: cancel them."""
+    """Startup: validate config, verify LLM, launch background tasks. Shutdown: cancel them."""
     try:
         config.validate_config()
-        print("[CONFIG] Config validated — Gemini API key found.")
+        logger.info("[CONFIG] Configuration validated successfully.")
     except ValueError as e:
-        print(f"[CONFIG] WARNING: {e}")
-        print("         The API will start but /api/chat will fail until the key is set.")
+        logger.warning("[CONFIG] Warning: %s", e)
+
+    # Verify Gemini connectivity
+    if config.GEMINI_API_KEY and config.GEMINI_API_KEY != "your_gemini_api_key_here":
+        try:
+            verified = verify_gemini_connection()
+            if verified:
+                logger.info("[STARTUP] Gemini model connection established and verified.")
+            else:
+                logger.warning("[STARTUP] Gemini model verification test failed. Check API key.")
+        except Exception as exc:
+            logger.warning("[STARTUP] Error verifying Gemini connectivity: %s", exc)
 
     # Background session cleanup — runs every 30 minutes
     async def _session_cleanup_loop():
@@ -57,7 +77,7 @@ async def lifespan(app: FastAPI):
             await asyncio.sleep(1800)   # 30 minutes
             n = session_store.cleanup_expired()
             if n:
-                print(f"[SESSION] Cleaned up {n} expired session(s).")
+                logger.info("[SESSION] Cleaned up %d expired session(s).", n)
 
     cleanup_task = asyncio.create_task(_session_cleanup_loop())
     yield
@@ -66,6 +86,7 @@ async def lifespan(app: FastAPI):
         await cleanup_task
     except asyncio.CancelledError:
         pass   # expected on shutdown
+
 
 
 from slowapi.errors import RateLimitExceeded

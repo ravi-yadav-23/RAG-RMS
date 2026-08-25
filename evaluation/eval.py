@@ -51,6 +51,8 @@ class EvalResult:
         # Derived metrics (computed after run)
         self.escalation_correct: bool = False
         self.keyword_hit:        bool = False
+        self.forbidden_hit:      bool = False
+        self.forbidden_matches:  list[str] = []
         self.citation_present:   bool = False
         self.retrieval_hit:      bool = False
 
@@ -76,7 +78,7 @@ def run_evaluation(
     results = []
 
     for i, q in enumerate(questions, 1):
-        print(f"[{i:2d}/{len(questions)}] ({q['category']:12s} / {q['difficulty']:12s}) {q['question'][:60]}")
+        print(f"[{i:2d}/{len(questions)}] ({q.get('category', ''):<12} / {q.get('difficulty', ''):<12}) {q['question'][:60]}")
         result = EvalResult(q)
 
         # ── Pre-retrieval: get chunks for retrieval_hit metric ──────────────
@@ -107,28 +109,38 @@ def run_evaluation(
         _print_result(result)
         results.append(result)
 
+        # Rate-limit buffer for Free Tier RPM quota
+        time.sleep(2.5)
+
     return results
 
 
 def _compute_metrics(result: EvalResult):
     q = result.q
+    answer_lower = result.answer.lower()
 
     # Escalation correctness
     result.escalation_correct = (result.escalated == q["should_escalate"])
 
-    # Keyword hit (at least one expected keyword appears in answer)
+    # Forbidden keywords check (negative regression test)
+    forbidden_kw = q.get("forbidden_keywords", [])
+    if forbidden_kw:
+        result.forbidden_matches = [fkw for fkw in forbidden_kw if fkw.lower() in answer_lower]
+        result.forbidden_hit = len(result.forbidden_matches) > 0
+
+    # Keyword hit (at least one expected keyword appears in answer AND no forbidden keywords hit)
     expected_kw = q.get("expected_keywords", [])
     if expected_kw:
-        answer_lower = result.answer.lower()
-        result.keyword_hit = any(kw.lower() in answer_lower for kw in expected_kw)
+        has_expected = any(kw.lower() in answer_lower for kw in expected_kw)
+        result.keyword_hit = has_expected and not result.forbidden_hit
     else:
         # No keywords to check — if should_escalate, check we actually escalated
-        result.keyword_hit = q["should_escalate"] and result.escalated
+        result.keyword_hit = (q["should_escalate"] and result.escalated) and not result.forbidden_hit
 
     # Citation present (answer contains a **Sources:** block)
     result.citation_present = (
-        "**sources:**" in result.answer.lower() or
-        "sources:" in result.answer.lower()
+        "**sources:**" in answer_lower or
+        "sources:" in answer_lower
     )
 
     # Retrieval hit@k — at least one chunk from the expected source category
@@ -246,7 +258,9 @@ def generate_report(results: list[EvalResult]):
             flags = []
             if not r.escalation_correct:
                 flags.append(f"escalation wrong (got={r.escalated}, expected={r.q['should_escalate']})")
-            if not r.keyword_hit:
+            if r.forbidden_hit:
+                flags.append(f"forbidden keyword hit: {r.forbidden_matches}")
+            elif not r.keyword_hit:
                 flags.append(f"keyword miss (expected={r.q.get('expected_keywords', [])})")
             print(f"\n  [{r.q['id']}] {r.q['question'][:60]}")
             for flag in flags:

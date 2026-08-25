@@ -7,13 +7,17 @@ RAG-based AI chatbot that answers student queries from official university docum
 
 ---
 
-## ⚡ Architecture: Agentic Tool-Calling RAG
+## ⚡ Architecture: Agentic Dual-Path Step-Back RAG
 
-UniAssist AI uses an **Agentic Tool-Calling Architecture** powered by Gemini Flash:
-1. **Natural Dialogue & Context**: Gemini reads multi-turn conversation history and resolves pronouns (*"these things"*, *"without winning"*) natively before issuing searches.
-2. **High-Precision Hybrid Search**: When documentation lookup is needed, Gemini invokes the `search_university_documents()` tool powered by **BM25 Keyword Search + Semantic ChromaDB Vector Search (RRF Merge)** + **Cross-Encoder Reranking (`ms-marco-MiniLM`)**.
-3. **Mandatory Citations & Guardrails**: Every verified response ends with an extracted `**Sources:**` block. If official documents lack coverage, confidence scoring safely triggers RMS ticket guidance.
-4. **Offline Fast Boot**: `HF_HUB_OFFLINE=1` loads Sentence-Transformers & Cross-Encoder directly from local cache with zero external network lag.
+UniAssist AI uses an **Agentic Dual-Path RAG Architecture** powered by Gemini Flash:
+1. **Natural Dialogue & Pronoun Resolution**: Gemini reads multi-turn conversation history and resolves pronouns (*"these things"*, *"without winning"*) natively before issuing searches.
+2. **Layout-Aware PDF Ingestion**: `pymupdf4llm` preserves structured Markdown tables (`| Category | Conditions | Benefit |`), guaranteeing numeric slabs and eligibility matrices are read without hallucinations.
+3. **Dual-Path Step-Back Retrieval**: Generalizes student situations into abstract governing institutional categories, running dense semantic vectors and sparse BM25 keyword searches across both literal and step-back queries merged via **Multi-List Reciprocal Rank Fusion (RRF)**.
+4. **Calibrated Cross-Encoder Reranking**: Re-ranks candidates with `cross-encoder/ms-marco-MiniLM-L-6-v2` using calibrated sigmoid confidence scoring.
+5. **Universal Boundary & Eligibility Reasoning**: Evaluates student achievements against qualification thresholds (e.g. podium finishes vs participation) and explains ineligibility with citations.
+6. **Academic Safety Guardrails**: Pre-flight filters intercept attendance bypass schemes, proxy requests, and prompt injection attacks.
+7. **Query Analytics & Knowledge Gap Telemetry**: JSONL telemetry records response latencies and surfaces missing policies via `GET /api/admin/analytics`.
+8. **Offline Fast Boot**: `HF_HUB_OFFLINE=1` loads Sentence-Transformers & Cross-Encoder directly from local cache with zero external network lag.
 
 
 ## Quick Start
@@ -65,7 +69,7 @@ Open **http://127.0.0.1:8000** in your browser.
 |---|---|
 | `python -m ingestion.embedder --folder documents/` | Ingest all docs |
 | `python -m ingestion.embedder --file documents/hostel/policy.pdf` | Ingest single file |
-| `python -m ingestion.embedder --folder documents/ --reset` | Clear DB & re-ingest |
+| `python -m ingestion.embedder --folder documents/ --reset --yes` | Clear DB & re-ingest |
 | `python run.py` | Start API + serve UI |
 | `python evaluation/eval.py` | Run accuracy evaluation |
 | `python evaluation/eval.py --verbose --save` | Eval with full output + save |
@@ -74,10 +78,13 @@ Open **http://127.0.0.1:8000** in your browser.
 
 | Method | Path | Description |
 |---|---|---|
-| GET | `/` | Chat UI |
-| POST | `/api/chat` | Send a message |
+| GET | `/` | UniAssist Web Chat UI |
+| POST | `/api/chat` | Send a message (JSON response) |
+| POST | `/api/chat/stream` | Send a message (Server-Sent Events streaming) |
 | DELETE | `/api/session/{id}` | Clear session memory |
-| POST | `/api/ingest` | Trigger document ingestion |
+| POST | `/api/ingest` | Trigger document ingestion (Admin) |
+| DELETE | `/api/ingest/document/{file_name}` | Delete document chunks (Admin) |
+| GET | `/api/admin/analytics` | Query latency & Knowledge Gap telemetry (Admin) |
 | GET | `/api/stats` | Vector DB statistics |
 | GET | `/api/health` | Health check |
 | GET | `/docs` | Swagger API docs |
@@ -86,12 +93,13 @@ Open **http://127.0.0.1:8000** in your browser.
 ```
 RMS Rag Based/
 ├── documents/          ← Put university docs here
-├── ingestion/          ← Document loading, chunking, embedding pipeline
-├── rag/                ← Retriever, reranker, LLM integration
-├── api/                ← FastAPI backend + routes
+├── ingestion/          ← Document loading (pymupdf4llm), chunking, embedding pipeline
+├── rag/                ← Dual-path retriever, calibrated reranker, LLM engine
+├── api/                ← FastAPI backend, telemetry & routes
 ├── frontend/           ← Web chat UI (HTML + CSS + JS)
 ├── evaluation/         ← Test questions + accuracy evaluation
 ├── vector_store/       ← ChromaDB data (auto-created)
+├── logs/               ← Query analytics & knowledge gap telemetry
 ├── config.py           ← All settings
 ├── run.py              ← Start server
 └── requirements.txt

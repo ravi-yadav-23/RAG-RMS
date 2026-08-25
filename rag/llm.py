@@ -14,8 +14,10 @@ Architecture:
   - Confidence assessment and mandatory citation rules remain strictly enforced.
 """
 
+import logging
 import re
 import sys
+from contextvars import ContextVar
 from pathlib import Path
 from typing import Optional
 
@@ -24,24 +26,28 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import config
 from rag.retriever import retrieve
 from rag.reranker import rerank, assess_confidence
-from rag.context_builder import SYSTEM_PROMPT, ESCALATION_MESSAGE
+from rag.context_builder import SYSTEM_PROMPT, ESCALATION_MESSAGE, check_guardrails
+from rag.query_processor import generate_step_back_query
+
+logger = logging.getLogger(__name__)
 
 # ─────────────────────────────────────────────────────────────────────────────
-# Request-scoped state for tracking tool execution per ask() call
+# Request-scoped state for tracking tool execution per ask() call (Thread-safe)
 # ─────────────────────────────────────────────────────────────────────────────
 class _SearchTracker:
     def __init__(self):
         self.chunks_used: list[dict] = []
-        self.last_confidence: str = "high"
+        self.last_confidence: str = "low"
         self.queries_run: list[str] = []
 
     def reset(self):
         self.chunks_used.clear()
-        self.last_confidence = "high"
+        self.last_confidence = "low"
         self.queries_run.clear()
 
 
-_tracker = _SearchTracker()
+# ContextVar ensures 100% thread-safe isolation across concurrent async/threaded requests
+_current_tracker: ContextVar[Optional[_SearchTracker]] = ContextVar("current_tracker", default=None)
 
 
 def search_university_documents(query: str) -> str:
@@ -49,8 +55,19 @@ def search_university_documents(query: str) -> str:
     Search official university regulations, policies, academic guidelines, attendance rules,
     examination bylaws, and student welfare documentation for verified information.
 
+    SEARCH STRATEGY:
+    Always search for the GOVERNING POLICY CATEGORY or institutional rules, not the student's
+    specific external program names, personal ranks, or proper nouns.
+    Examples:
+    - "Google Big Code top 1500" -> search "technical competition hackathon participation position academic benefit"
+    - "MLSS summer school shortlisted" -> search "skill development workshop short term training attendance benefit duty leave RPL"
+    - "6.8 CGPA semester abroad" -> search "semester abroad CGPA eligibility criteria backlog"
+
+    If the first search returns insufficient or borderline results, you can call this tool again
+    with broader category terms (up to 3 searches per turn).
+
     Args:
-        query: The search term or policy question to look up in university documentation.
+        query: The policy category and keywords to search for in university documentation.
 
     Returns:
         Formatted excerpts and policy guidelines from official university documents.
@@ -59,29 +76,45 @@ def search_university_documents(query: str) -> str:
     if not query_clean:
         return "No search query provided."
 
-    if len(_tracker.queries_run) >= 2:
+    tracker = _current_tracker.get()
+    if tracker is None:
+        tracker = _SearchTracker()
+        _current_tracker.set(tracker)
+
+    if len(tracker.queries_run) >= 3:
         return "Maximum search limit reached for this question. Synthesize the final answer using the excerpts already retrieved above."
 
-    _tracker.queries_run.append(query_clean)
-    print(f"[TOOL] Searching university documents for: '{query_clean}'")
+    tracker.queries_run.append(query_clean)
+    logger.info("[TOOL] Searching university documents for: '%s'", query_clean)
 
-    # Step 1: Hybrid BM25 + Semantic Retrieval
+    # Step 1: Hybrid BM25 + Semantic Dual-Path Retrieval
     raw_chunks = retrieve(
         query_clean,
         top_k=config.TOP_K_RETRIEVAL,
     )
 
+    # Corrective RAG (CRAG) Fallback:
+    # If initial retrieval returns 0 chunks, strip conversational words and try a core token search
     if not raw_chunks:
-        _tracker.last_confidence = "low"
+        simplified = re.sub(r"\b(can|could|would|please|tell|me|about|what|is|are|the|for|how|to|in)\b", " ", query_clean, flags=re.IGNORECASE)
+        simplified = " ".join(simplified.split())
+        if simplified and simplified.lower() != query_clean.lower():
+            logger.info("[CRAG] Attempting corrective search with simplified query: '%s'", simplified)
+            raw_chunks = retrieve(simplified, top_k=config.TOP_K_RETRIEVAL)
+
+    if not raw_chunks:
+        tracker.last_confidence = "low"
         return "No relevant university documents found for this specific search query."
 
-    # Step 2: Cross-Encoder Reranking
-    ranked_chunks = rerank(query_clean, raw_chunks, top_k=config.TOP_K_RERANK)
-    _tracker.chunks_used.extend(ranked_chunks)
+    # Step 2: Cross-Encoder Reranking with Step-Back alignment
+    step_back = generate_step_back_query(query_clean)
+    ranked_chunks = rerank(query_clean, raw_chunks, top_k=config.TOP_K_RERANK, step_back_query=step_back)
+    tracker.chunks_used.extend(ranked_chunks)
 
     # Step 3: Assess Confidence
     confidence = assess_confidence(ranked_chunks)
-    _tracker.last_confidence = confidence
+    tracker.last_confidence = confidence
+
 
     # Step 4: Format chunks for Gemini
     formatted_parts = []
@@ -114,8 +147,22 @@ def _get_gemini():
                 "top_p":             0.8,
             },
         )
-        print(f"[LLM] Gemini Agentic Tool Model loaded: {config.GEMINI_MODEL}")
+        logger.info("[LLM] Gemini Agentic Tool Model loaded: %s", config.GEMINI_MODEL)
     return _gemini_model
+
+
+def verify_gemini_connection() -> bool:
+    """Startup verification to confirm Gemini API key and model availability."""
+    try:
+        model = _get_gemini()
+        # Light verification
+        res = model.count_tokens("University Student Support System Test")
+        logger.info("[LLM] Gemini API verified successfully. Token count test passed: %s tokens", res.total_tokens)
+        return True
+    except Exception as exc:
+        logger.error("[LLM] Failed to verify Gemini model connectivity: %s", exc)
+        return False
+
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -149,10 +196,25 @@ def ask(
     if history is None:
         history = []
 
-    # Reset per-request tracking state
-    _tracker.reset()
+    # Check academic integrity and prompt injection guardrails first
+    guardrail_refusal = check_guardrails(query)
+    if guardrail_refusal:
+        logger.info("[GUARDRAILS] Intercepted policy violation query: '%s'", query[:60])
+        return {
+            "answer":        guardrail_refusal,
+            "confidence":    "high",
+            "escalate":      False,
+            "escalate_soft": False,
+            "sources":       [],
+            "chunks_used":   0,
+        }
+
+    # Initialize request-scoped tracking state
+    tracker = _SearchTracker()
+    token = _current_tracker.set(tracker)
 
     model = _get_gemini()
+
 
     # Build Gemini chat history from conversation memory
     gemini_history = []
@@ -175,7 +237,8 @@ def ask(
         answer_text = response.text.strip()
 
     except Exception as exc:
-        print(f"[LLM] Error during Gemini chat generation: {exc}")
+        logger.error("[LLM] Error during Gemini chat generation: %s", exc)
+        _current_tracker.reset(token)
         return {
             "answer":        ESCALATION_MESSAGE,
             "confidence":    "low",
@@ -186,19 +249,19 @@ def ask(
         }
 
     # Determine confidence and escalation
-    if _tracker.queries_run:
+    if tracker.queries_run:
         # Tool was called: use confidence from retrieved chunks
-        confidence = _tracker.last_confidence
+        confidence = tracker.last_confidence
     else:
         # No search tool needed (e.g. greeting or conversational clarification)
         confidence = "high"
 
     # Extract citations from answer or retrieved chunks
     sources = _extract_sources(answer_text)
-    if not sources and _tracker.chunks_used:
+    if not sources and tracker.chunks_used:
         # Fallback: extract unique doc names from chunks actually retrieved
         seen_docs = set()
-        for c in _tracker.chunks_used:
+        for c in tracker.chunks_used:
             doc_name = c.get("doc_name")
             if doc_name and doc_name not in seen_docs:
                 seen_docs.add(doc_name)
@@ -210,13 +273,16 @@ def ask(
     if is_low:
         confidence = "low"
 
+    chunks_count = len(tracker.chunks_used)
+    _current_tracker.reset(token)
+
     return {
         "answer":        answer_text,
         "confidence":    confidence,
         "escalate":      is_low or is_medium,
         "escalate_soft": is_medium,
         "sources":       sources,
-        "chunks_used":   len(_tracker.chunks_used),
+        "chunks_used":   chunks_count,
     }
 
 

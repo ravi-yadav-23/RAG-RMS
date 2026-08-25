@@ -13,7 +13,17 @@ import hashlib
 from pathlib import Path
 from typing import Optional
 
+import logging
+
+logger = logging.getLogger(__name__)
+
 # ── Per-format imports (graceful fallback if a lib is missing) ────────────────
+try:
+    import pymupdf4llm
+    _PYMUPDF4LLM_OK = True
+except ImportError:
+    _PYMUPDF4LLM_OK = False
+
 try:
     from pypdf import PdfReader
     _PDF_OK = True
@@ -45,6 +55,7 @@ except ImportError:
     _BS4_OK = False
 
 from ingestion.ocr import pdf_to_text_via_ocr
+
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -114,7 +125,27 @@ def load_document(file_path: str) -> dict:
 # ─────────────────────────────────────────────────────────────────────────────
 
 def _load_pdf(file_path: str) -> tuple[str, int]:
-    """Try text extraction first; fall back to OCR if pages are empty."""
+    """
+    Load PDF using layout-aware Markdown extraction (pymupdf4llm).
+    Preserves tables, column alignments, headings, and formatting.
+    Falls back to pypdf and OCR if necessary.
+    """
+    # 1. Try SOTA pymupdf4llm markdown extraction
+    if _PYMUPDF4LLM_OK:
+        try:
+            import fitz
+            doc = fitz.open(file_path)
+            page_count = len(doc)
+            doc.close()
+
+            md_text = pymupdf4llm.to_markdown(file_path)
+            if md_text and len(md_text.strip()) >= 50:
+                logger.info("[LOADER] Extracted structured markdown via pymupdf4llm (%d pages): %s", page_count, file_path)
+                return md_text, page_count
+        except Exception as exc:
+            logger.warning("[LOADER] pymupdf4llm extraction failed (%s), falling back to pypdf: %s", exc, file_path)
+
+    # 2. Fallback to pypdf
     if not _PDF_OK:
         raise ImportError("pypdf not installed. Run: pip install pypdf")
 
@@ -131,11 +162,12 @@ def _load_pdf(file_path: str) -> tuple[str, int]:
             pages_text.append(text)
 
     if scanned_pages:
-        print(f"[LOADER] PDF has {len(scanned_pages)} scanned page(s) — using OCR")
+        logger.info("[LOADER] PDF has %d scanned page(s) — using OCR: %s", len(scanned_pages), file_path)
         ocr_text = pdf_to_text_via_ocr(file_path, pages=scanned_pages)
         pages_text.append(ocr_text)
 
     return "\n\n".join(pages_text), len(reader.pages)
+
 
 
 def _load_docx(file_path: str) -> tuple[str, None]:

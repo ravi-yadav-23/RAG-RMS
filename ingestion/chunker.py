@@ -26,10 +26,14 @@ def chunk_text(
     text: str,
     chunk_size: int = 500,
     chunk_overlap: int = 100,
+    context_header: Optional[str] = None,
 ) -> List[str]:
     """
     Split `text` into chunks of approximately `chunk_size` words
     with `chunk_overlap` words of sentence-boundary-aligned overlap.
+
+    Optionally prepends `context_header` (e.g. '[Doc: Academic Policy | Category: Academic]')
+    to each chunk to implement Anthropic-style Contextual Retrieval.
 
     Returns a list of non-empty string chunks (each ≥ 20 words of new content).
     """
@@ -71,9 +75,16 @@ def chunk_text(
 
     # Step 5: Filter — require ≥ 20 words of actual new content
     #         (not just overlap carry-over)
-    chunks = [c.strip() for c in chunks if _word_count(c.strip()) >= 20]
+    filtered = []
+    for c in chunks:
+        c_clean = c.strip()
+        if _word_count(c_clean) >= 20:
+            if context_header:
+                c_clean = f"{context_header}\n\n{c_clean}"
+            filtered.append(c_clean)
 
-    return chunks
+    return filtered
+
 
 
 # ─────────────────────────────────────────────────────────────────────────────

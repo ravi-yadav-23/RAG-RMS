@@ -74,6 +74,8 @@ university queries from official documents and student DB.
 ```
 Student Message + Full Conversation History
       ↓
+[Pre-Flight Safety Guardrails Filter: Blocks attendance bypass & prompt injections]
+      ↓
 Gemini 3.5 Flash (Agentic Tool-Calling Model)
       ↓
 [Autonomous Decision: Need documentation search?]
@@ -82,17 +84,21 @@ Gemini 3.5 Flash (Agentic Tool-Calling Model)
             ↓
       Calls: search_university_documents(query)
             ↓
-      Hybrid Retrieval (BM25 keyword + ChromaDB Semantic embedding → RRF merge)
+      [Step-Back Query Abstraction: Generates high-level conceptual intent]
             ↓
-      Cross-Encoder Reranker (ms-marco-MiniLM-L-6-v2)
+      Dual-Path Hybrid Retrieval (BM25 keyword + ChromaDB Semantic embedding → Multi-List RRF merge)
             ↓
-      Confidence Assessment (sigmoid calibrated score: >= 0.80 = high)
+      Cross-Encoder Reranker (ms-marco-MiniLM-L-6-v2) [Dual scoring: max(score_q, score_sb)]
             ↓
-      Formatted Document Excerpts returned to Gemini
+      Calibrated Sigmoid Confidence Assessment (>= 0.80 = high, 0.45-0.80 = medium, < 0.45 = low)
             ↓
-Gemini synthesizes answer adhering strictly to context + mandatory **Sources:** block
+      Formatted Document Excerpts (with Markdown Tables preserved) returned to Gemini
+            ↓
+Gemini synthesizes answer adhering strictly to context + Universal Boundary Reasoning + mandatory **Sources:** block
       ↓
 ChatResponse {session_id, answer, confidence, escalate, escalate_soft, sources}
+      ↓
+[Query Analytics Telemetry: Records latency, confidence & knowledge gaps to logs/query_analytics.jsonl]
 ```
 
 #### Why Agentic Tool-Calling Architecture was Chosen:
@@ -109,15 +115,18 @@ ChatResponse {session_id, answer, confidence, escalate, escalate_soft, sources}
    - Greetings like *"hi"* or *"who are you"* do not trigger unnecessary vector database queries or waste server CPU cycles.
 
 4. **Retains Full Hybrid & Reranking Power:**
-   - Gemini does not perform search itself; it invokes `search_university_documents()`, which runs our proven **BM25 + Semantic ChromaDB + Cross-Encoder** pipeline behind the scenes.
+   - Gemini does not perform search itself; it invokes `search_university_documents()`, which runs our proven **Dual-Path BM25 + Semantic ChromaDB + Cross-Encoder** pipeline behind the scenes.
 
 5. **Sub-second Offline Embedding & Reranking:**
    - `HF_HUB_OFFLINE=1` and `TRANSFORMERS_OFFLINE=1` ensure Sentence-Transformers and Cross-Encoder load directly from disk cache without hanging on external Hugging Face server checks.
 
 **Scope of Stage 1 (Core Deliverable):**
 - University policy documents (attendance, fees, hostel, examination, scholarships, academics)
-- Fast, hybrid RAG engine (BM25 + Semantic + Cross-Encoder Reranker)
+- Fast, hybrid RAG engine (Layout-aware tables + BM25 + Semantic + Step-Back + Cross-Encoder Reranker)
 - Native conversational context resolution via Gemini Tool-Calling
+- Universal boundary reasoning for student eligibility & ineligibility evaluation
+- Academic integrity safety guardrails (attendance bypass & prompt injection blocking)
+- Query telemetry & knowledge gap analytics endpoint (`GET /api/admin/analytics`)
 - Citations & sources extraction
 - Polished UniAssist AI web interface with live stats & RMS guide
 - Three confidence levels: high → answer, medium → answer + soft escalate, low → hard escalate
@@ -177,10 +186,10 @@ The LLM is only used for types 1 and 2. Type 3 routes to RMS.
 
 ## 5. Why These Technology Choices
 
-### LLM: Gemini Flash
+### LLM: Gemini Flash-Lite / Flash
 
 - **Cost:** 50,000 queries/day × ~730 tokens avg = ~36.5M tokens/day
-- Gemini 2.5 Flash: ~$0.25/1M input tokens → ~$9.13/day → **~₹870/day**
+- Gemini Flash-Lite: ~$0.075/1M input tokens → ~$2.74/day → **~₹230/day**
 - Much cheaper than GPT-4 class models at this volume
 - `system_instruction` parameter supported natively (critical for security)
 
@@ -190,39 +199,43 @@ The LLM is only used for types 1 and 2. Type 3 routes to RMS.
 - Sufficient for Stage 1 (single-node university deployment)
 - Can migrate to Pinecone/Weaviate for Stage 2 if scale demands it
 
-### Retrieval: Hybrid BM25 + Semantic (NOT pure semantic)
+### Ingestion: Layout-Aware Parsing (`pymupdf4llm`)
 
-**Why not pure semantic?**
-Students ask things like:
-- `"What is 75% attendance rule"` → semantic might miss exact `"75%"`
-- `"Section 4.2 condonation"` → semantic embedding misses rule numbers
-- `"Form No. 12B"` → semantic fails on form names
+- Standard PDF text extractors strip tabular structures and flatten multi-column matrices.
+- University documents (fee structures, attendance slabs, competition matrices) are table-heavy.
+- `pymupdf4llm` extracts markdown grids (`| Col |`) preserving numerical alignment so the LLM reads exact slabs without hallucinations.
 
-BM25 catches all exact keyword matches. Semantic catches meaning.
-RRF (Reciprocal Rank Fusion) merges both without needing score normalization.
+### Chunking: Contextual Prepending + Sentence Boundaries
 
-### Reranker: Cross-Encoder ms-marco-MiniLM-L-6-v2
+- Prepends `[Document: <name> | Category: <cat>]` to every chunk.
+- Guarantees dense semantic vector search retrieves chunks with global document context.
+- Sentence-boundary overlap prevents cutting rules mid-sentence.
 
-- Bi-encoder (embedding) retrieval is fast but approximate
-- Cross-encoder reads query + chunk together = much more accurate relevance
-- ~90MB, runs locally, free
-- Confidence assessed via `sigmoid(logit)` — NOT raw logit thresholds
-  (raw thresholds like `> 2.0` are domain-specific guesses)
+### Retrieval: Dual-Path Step-Back Hybrid Search + Multi-List RRF
 
-### Chunker: Sentence-boundary overlap + heading detection
+**Why not pure semantic or single query?**
+1. Students input specific platform names (*"Google Big Code"*), ranks (*"top 1500"*), or specific numbers that do not appear verbatim in policy documents.
+2. Step-back abstraction generalizes instance queries into governing institutional categories (*"technical competition hackathon event participation position academic benefit"*).
+3. Hybrid BM25 catches exact keyword matches (`"75%"`, `"CGPA"`, `"Section 4.2"`).
+4. Multi-List Reciprocal Rank Fusion (RRF) merges dense and sparse results across both query paths without score calibration artifacts.
 
-- Word-boundary overlap breaks sentences → chunks start mid-sentence
-  → embeddings are confused by incomplete sentences
-- Heading detection: "4.2 Attendance Rules" separated from its content
-  = retrieval finds the heading but not the rule
+### Reranker: Calibrated Cross-Encoder `ms-marco-MiniLM-L-6-v2`
 
-### Query Preprocessor (NEW in Phase 4)
+- Bi-encoder (embedding) retrieval is fast but approximate.
+- Cross-encoder reads query + chunk together = much more accurate relevance.
+- ~90MB, runs locally, 100% offline.
+- Confidence assessed via calibrated sigmoid score mapping ms-marco logit distribution to $[0, 1]$:
+  $$\text{Calibrated Sigmoid} = \sigma\left(\frac{x + 6.0}{2.0}\right)$$
 
-Indian university context requires:
-- Hinglish → English normalization (`"attendance short hai"` → `"attendance is shortage"`)
-- Spell-check for university terms (`"attendence"` → `"attendance"`)
-- Short query expansion using conversation history
-- Runs BEFORE both BM25 and semantic retrieval
+### Universal Boundary & Eligibility Reasoning
+
+- When a student asks if an achievement qualifies for a benefit, the LLM evaluates the policy conditions (podium positions 1st/2nd/3rd, minimum CGPA).
+- If the student's status is non-qualifying (e.g. participation only), the LLM explains the rule and states ineligibility with citations rather than claiming no documents exist.
+
+### Academic Safety Guardrails & Query Telemetry
+
+- Intercepts attendance/biometric bypass, exam leaks, and prompt injection attacks before running search tools.
+- Anonymized JSONL telemetry logs query response times and surfaces **Knowledge Gaps** (queries with low confidence / escalations) via `GET /api/admin/analytics`.
 
 ---
 
@@ -232,7 +245,8 @@ Indian university context requires:
 |---|---|
 | Unauthorized ingestion | `X-Admin-Key` header, `hmac.compare_digest` (constant-time) |
 | Path traversal in ingest | `_safe_resolve()` confines to `DOCUMENTS_ROOT` |
-| Prompt injection | `system_instruction=` in GenerativeModel, NOT in user message |
+| Prompt injection | `system_instruction=` in GenerativeModel + Pre-flight guardrail filter |
+| Attendance bypass / leaks | Pre-flight regex & heuristic safety guardrail filter |
 | Session ID injection | Regex validation: only `[A-Za-z0-9_-]` allowed |
 | Timing attack on API key | `hmac.compare_digest` (not `==`) |
 | Student A reading Student B's data | University DB queries always scoped to authenticated student ID |
@@ -245,14 +259,16 @@ Indian university context requires:
 
 | Phase | File(s) | Status |
 |---|---|---|
-| Security hardening | `api/auth.py`, `api/main.py`, `ingestion/`, `api/models.py` | ✅ Done |
-| Phase 1: Chunker rewrite | `ingestion/chunker.py` | ✅ Done |
-| Phase 2: Hybrid retrieval | `rag/bm25_index.py`, `rag/retriever.py`, `requirements.txt` | ✅ Done |
-| Phase 3: Reranker calibration | `rag/reranker.py` | ✅ Done |
-| Phase 4: LLM hardening + citations | `rag/query_processor.py`, `rag/llm.py`, `rag/context_builder.py`, `api/models.py` | ✅ Done |
-| Phase 5: Async + session reliability | `api/routes/chat.py`, `api/main.py`, `run.py` | ✅ Done |
-| Phase 6: Loader fixes | `ingestion/loader.py`, `ingestion/ocr.py` | ✅ Done |
-| Phase 7: Evaluation overhaul | `evaluation/eval.py`, `evaluation/test_questions.json` | ✅ Done |
+| Security hardening & Guardrails | `api/auth.py`, `rag/context_builder.py`, `rag/llm.py` | ✅ Done |
+| Phase 1: Contextual Chunker | `ingestion/chunker.py`, `ingestion/embedder.py` | ✅ Done |
+| Phase 2: Dual-Path Hybrid retrieval & RRF | `rag/bm25_index.py`, `rag/retriever.py` | ✅ Done |
+| Phase 3: Calibrated Reranker | `rag/reranker.py` | ✅ Done |
+| Phase 4: Step-Back & Boundary Reasoning | `rag/query_processor.py`, `rag/context_builder.py`, `rag/llm.py` | ✅ Done |
+| Phase 5: Async, streaming & session reliability | `api/routes/chat.py`, `api/main.py`, `run.py` | ✅ Done |
+| Phase 6: Layout-aware loader (`pymupdf4llm`) | `ingestion/loader.py`, `ingestion/ocr.py` | ✅ Done |
+| Phase 7: Analytics & Knowledge Gap Telemetry | `api/analytics.py`, `api/routes/ingest.py` | ✅ Done |
+| Phase 8: Evaluation & Regression Harness | `evaluation/eval.py`, `evaluation/test_questions.json` | ✅ Done |
+
 
 ### Immediate Next Steps
 

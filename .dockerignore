@@ -1,0 +1,11 @@
+.git
+.venv
+__pycache__
+*.pyc
+*.pyo
+*.pyd
+.env
+scratch
+logs/*.jsonl
+vector_store/
+evaluation/results_*.json

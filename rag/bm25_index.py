@@ -1,27 +1,69 @@
-"""
-rag/bm25_index.py
-
-In-memory BM25 keyword index over the ChromaDB collection.
-
-Used alongside semantic (vector) search to form hybrid retrieval.
-BM25 excels at exact keyword matching — e.g. "75%", "CGPA", "Form No. 12",
-"Section 4.2" — where dense embeddings often fail.
-
-The index is built lazily on first use and rebuilt automatically when the
-ChromaDB collection grows (stale detection by chunk count).
-"""
-
+import logging
+import re
 import sys
 from pathlib import Path
 from threading import Lock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+logger = logging.getLogger(__name__)
+
 try:
     from rank_bm25 import BM25Okapi
     _BM25_AVAILABLE = True
 except ImportError:
     _BM25_AVAILABLE = False
+
+
+# Common English stopwords to ignore in BM25 keyword matching
+_STOPWORDS = {
+    "a", "about", "above", "after", "again", "against", "all", "am", "an", "and",
+    "any", "are", "aren't", "as", "at", "be", "because", "been", "before", "being",
+    "below", "between", "both", "but", "by", "can", "can't", "cannot", "could",
+    "did", "do", "does", "doing", "don't", "down", "during", "each", "few", "for",
+    "from", "further", "had", "has", "have", "having", "he", "her", "here", "hers",
+    "herself", "him", "himself", "his", "how", "i", "if", "in", "into", "is",
+    "isn't", "it", "its", "itself", "just", "me", "more", "most", "my", "myself",
+    "no", "nor", "not", "of", "off", "on", "once", "only", "or", "other", "ought",
+    "our", "ours", "ourselves", "out", "over", "own", "same", "she", "should",
+    "so", "some", "such", "than", "that", "the", "their", "theirs", "them",
+    "themselves", "then", "there", "these", "they", "this", "those", "through",
+    "to", "too", "under", "until", "up", "very", "was", "we", "were", "what",
+    "when", "where", "which", "while", "who", "whom", "why", "with", "would",
+    "you", "your", "yours", "yourself", "yourselves"
+}
+
+_TOKEN_PATTERN = re.compile(r"\b\d+%\b|\b\d+\.\d+\b|\b[a-zA-Z0-9_]+\b")
+
+
+def _stem_word(word: str) -> str:
+    """Lightweight morphological stemmer for English policy terms."""
+    if len(word) <= 3 or word.endswith("%"):
+        return word
+    for suffix in ("ations", "ation", "ments", "ment", "ances", "ance", "ences", "ence",
+                   "esses", "ities", "ingly", "able", "ible", "ying", "ting", "ning",
+                   "ing", "ies", "ers", "ted", "ded", "sed", "ved", "ed", "es", "s"):
+        if word.endswith(suffix) and len(word) - len(suffix) >= 3:
+            return word[:-len(suffix)]
+    return word
+
+
+def _tokenize(text: str) -> list[str]:
+    """
+    Robust tokenizer for BM25:
+    - Preserves exact numeric percentages (e.g. '75%', '100%') and section numbers ('4.2')
+    - Strips noisy punctuation and lowercases
+    - Filters common stopwords
+    - Applies morphological suffix stemming (e.g. 'attendance' / 'attending' -> 'attend')
+    """
+    if not text:
+        return []
+    raw_tokens = _TOKEN_PATTERN.findall(text.lower())
+    clean_tokens = []
+    for token in raw_tokens:
+        if token not in _STOPWORDS and len(token) > 1:
+            clean_tokens.append(_stem_word(token))
+    return clean_tokens
 
 
 class BM25Index:
@@ -115,13 +157,9 @@ class BM25Index:
 
         self._index = BM25Okapi(corpus)
         self._chunk_count = count
-        print(f"[BM25] Index built: {count} chunks.")
-
-
-def _tokenize(text: str) -> list[str]:
-    """Simple lowercase word tokenizer for BM25."""
-    return text.lower().split()
+        logger.info("[BM25] Index built with stemmed tokens: %d chunks.", count)
 
 
 # Global singleton
 bm25_index = BM25Index()
+
