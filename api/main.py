@@ -71,19 +71,23 @@ async def lifespan(app: FastAPI):
         except Exception as exc:
             logger.warning("[STARTUP] Error verifying Gemini connectivity: %s", exc)
 
-    # Auto-ingest documents on startup if ChromaDB is empty (e.g. fresh cloud deployment)
-    try:
-        stats = get_db_stats()
-        if stats["total_chunks"] == 0:
-            logger.info("[STARTUP] Vector store is empty (0 chunks). Running auto-ingestion of documents/ folder...")
-            docs_dir = Path(__file__).resolve().parent.parent / "documents"
-            if docs_dir.exists():
-                from ingestion.embedder import ingest_folder
-                results = await asyncio.to_thread(ingest_folder, str(docs_dir))
-                new_stats = get_db_stats()
-                logger.info("[STARTUP] Auto-ingestion complete. Loaded %d chunks from %d files.", new_stats["total_chunks"], len(results))
-    except Exception as exc:
-        logger.warning("[STARTUP] Could not run auto-ingestion check: %s", exc)
+    # Background auto-ingestion task — runs asynchronously so port binding is NOT delayed
+    async def _auto_ingest_bg():
+        await asyncio.sleep(2)  # Give uvicorn 2 seconds to bind port first
+        try:
+            stats = get_db_stats()
+            if stats["total_chunks"] == 0:
+                logger.info("[STARTUP] Vector store is empty (0 chunks). Running background auto-ingestion of documents/ folder...")
+                docs_dir = Path(__file__).resolve().parent.parent / "documents"
+                if docs_dir.exists():
+                    from ingestion.embedder import ingest_folder
+                    results = await asyncio.to_thread(ingest_folder, str(docs_dir))
+                    new_stats = get_db_stats()
+                    logger.info("[STARTUP] Auto-ingestion complete. Loaded %d chunks from %d files.", new_stats["total_chunks"], len(results))
+        except Exception as exc:
+            logger.warning("[STARTUP] Could not run auto-ingestion check: %s", exc)
+
+    ingest_task = asyncio.create_task(_auto_ingest_bg())
 
     # Background session cleanup — runs every 30 minutes
     async def _session_cleanup_loop():
