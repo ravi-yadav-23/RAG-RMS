@@ -41,6 +41,7 @@ from fastapi.responses import FileResponse
 import config
 from api.routes.chat import router as chat_router
 from api.routes.ingest import router as ingest_router
+from api.routes.classify import router as classify_router  # Stage 2: RMS Pre-Filing Assistant
 from api.models import HealthResponse
 from api.session import session_store
 from rag.retriever import get_db_stats
@@ -146,6 +147,7 @@ app.add_middleware(
 
 app.include_router(chat_router)
 app.include_router(ingest_router)
+app.include_router(classify_router)  # Stage 2: POST /api/rms/preflight + GET /api/rms/taxonomy
 
 # Serve the frontend UI at /
 frontend_dir = Path(__file__).resolve().parent.parent / "frontend"

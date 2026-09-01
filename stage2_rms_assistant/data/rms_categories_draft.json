@@ -1,0 +1,186 @@
+﻿{
+  "version": "1.0-skeleton",
+  "last_updated": "2026-09",
+  "note": "SKELETON ONLY. Real LPU categories and dealing officials must be filled in Week 3. Names/codes below are placeholders.",
+  "master_categories": [
+    {
+      "id": "academic_admin",
+      "name": "Academic and Administrative Issues",
+      "categories": [
+        {
+          "id": "pep_classes",
+          "name": "PEP Classes",
+          "sub_categories": [
+            {
+              "id": "duty_leaves",
+              "name": "Duty Leaves",
+              "dealing_official": { "name": "PLACEHOLDER", "code": "00000" }
+            },
+            {
+              "id": "attendance_dispute",
+              "name": "Attendance Dispute / Correction",
+              "dealing_official": { "name": "PLACEHOLDER", "code": "00000" }
+            }
+          ]
+        },
+        {
+          "id": "examination",
+          "name": "Examination",
+          "sub_categories": [
+            {
+              "id": "reappear_registration",
+              "name": "Reappear Registration",
+              "dealing_official": { "name": "PLACEHOLDER", "code": "00000" }
+            },
+            {
+              "id": "marks_dispute",
+              "name": "Marks / Grade Dispute",
+              "dealing_official": { "name": "PLACEHOLDER", "code": "00000" }
+            },
+            {
+              "id": "edb_deadline",
+              "name": "EDB / CA Marks Deadline",
+              "dealing_official": { "name": "PLACEHOLDER", "code": "00000" }
+            }
+          ]
+        },
+        {
+          "id": "fee_accounts",
+          "name": "Fee and Accounts",
+          "sub_categories": [
+            {
+              "id": "scholarship_issue",
+              "name": "Scholarship Not Credited",
+              "dealing_official": { "name": "PLACEHOLDER", "code": "00000" }
+            },
+            {
+              "id": "fee_payment",
+              "name": "Fee Payment / Receipt",
+              "dealing_official": { "name": "PLACEHOLDER", "code": "00000" }
+            }
+          ]
+        },
+        {
+          "id": "admissions",
+          "name": "Admissions",
+          "sub_categories": [
+            {
+              "id": "migration_certificate",
+              "name": "Migration Certificate",
+              "dealing_official": { "name": "PLACEHOLDER", "code": "00000" }
+            }
+          ]
+        },
+        {
+          "id": "hostel",
+          "name": "Hostel",
+          "sub_categories": [
+            {
+              "id": "hostel_allotment",
+              "name": "Hostel Allotment / Change",
+              "dealing_official": { "name": "PLACEHOLDER", "code": "00000" }
+            }
+          ]
+        },
+        {
+          "id": "library",
+          "name": "Library",
+          "sub_categories": [
+            {
+              "id": "library_fine",
+              "name": "Library Fine / Book Issue",
+              "dealing_official": { "name": "PLACEHOLDER", "code": "00000" }
+            }
+          ]
+        },
+        {
+          "id": "placement",
+          "name": "Placement",
+          "sub_categories": [
+            {
+              "id": "placement_classes",
+              "name": "Placement Classes / Training",
+              "dealing_official": { "name": "PLACEHOLDER", "code": "00000" }
+            }
+          ]
+        },
+        {
+          "id": "uniform",
+          "name": "Uniform",
+          "sub_categories": [
+            {
+              "id": "uniform_issue",
+              "name": "Uniform Not Issued / Wrong Size",
+              "dealing_official": { "name": "PLACEHOLDER", "code": "00000" }
+            }
+          ]
+        },
+        {
+          "id": "internet_it",
+          "name": "IT / Internet",
+          "sub_categories": [
+            {
+              "id": "internet_down",
+              "name": "Internet Not Working",
+              "dealing_official": { "name": "PLACEHOLDER", "code": "00000" }
+            },
+            {
+              "id": "mars_login",
+              "name": "MARS Platform Login Issue",
+              "dealing_official": { "name": "PLACEHOLDER", "code": "00000" }
+            }
+          ]
+        },
+        {
+          "id": "staff_behaviour",
+          "name": "Behaviour of Staff",
+          "sub_categories": [
+            {
+              "id": "staff_complaint",
+              "name": "Staff Misconduct / Complaint",
+              "dealing_official": { "name": "PLACEHOLDER", "code": "00000" }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "maintenance",
+      "name": "Maintenance / Electrical Complaints",
+      "categories": [
+        {
+          "id": "hostel_maintenance",
+          "name": "Hostel Maintenance",
+          "sub_categories": [
+            {
+              "id": "electrical_issue",
+              "name": "Electrical / Power Issue",
+              "dealing_official": { "name": "PLACEHOLDER", "code": "00000" }
+            },
+            {
+              "id": "water_issue",
+              "name": "Water / Plumbing Issue",
+              "dealing_official": { "name": "PLACEHOLDER", "code": "00000" }
+            }
+          ]
+        },
+        {
+          "id": "classroom_maintenance",
+          "name": "Classroom / Lab Maintenance",
+          "sub_categories": [
+            {
+              "id": "ac_fan",
+              "name": "AC / Fan Not Working",
+              "dealing_official": { "name": "PLACEHOLDER", "code": "00000" }
+            },
+            {
+              "id": "projector",
+              "name": "Projector / AV Equipment",
+              "dealing_official": { "name": "PLACEHOLDER", "code": "00000" }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

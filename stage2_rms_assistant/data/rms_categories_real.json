@@ -1,0 +1,1271 @@
+{
+  "message_types": [
+    "Grievance",
+    "Assistance",
+    "Enquiry",
+    "Feedback",
+    "Positive Feedback"
+  ],
+  "location_data": {
+    "blocks": [
+      { "block": "Block 1", "sub_blocks": ["A", "B", "C", "D", "E", "F"] },
+      { "block": "Block 2", "sub_blocks": ["A", "B", "C", "D", "E", "F"] },
+      { "block": "Block 3", "sub_blocks": ["A", "B", "C", "D", "E", "F"] },
+      { "block": "Block 4", "sub_blocks": ["A", "B", "C", "D", "E", "F"] },
+      { "block": "Block 5", "sub_blocks": ["A", "B", "C", "D", "E", "F"] },
+      { "block": "Block 6", "sub_blocks": ["A", "B", "C", "D", "E", "F"] },
+      { "block": "Block 7", "sub_blocks": ["A", "B", "C", "D", "E", "F"] },
+      { "block": "Block 8", "sub_blocks": ["A", "B", "C", "D", "E", "F"] },
+      { "block": "Block 9", "sub_blocks": ["A", "B", "C", "D", "E", "F"] },
+      { "block": "Block 10", "sub_blocks": ["A", "B", "C", "D", "E", "F"] },
+      { "block": "Block 11", "sub_blocks": ["A", "B", "C", "D", "E", "F"] },
+      { "block": "Block 12", "sub_blocks": ["A", "B", "C", "D", "E", "F"] },
+      { "block": "Block 13", "sub_blocks": ["A", "B", "C", "D", "E", "F"] },
+      { "block": "Block 14", "sub_blocks": ["A", "B", "C", "D", "E", "F"] },
+      { "block": "Block 15", "sub_blocks": ["A", "B", "C", "D", "E", "F"] },
+      { "block": "Block 16", "sub_blocks": ["A", "B", "C", "D", "E", "F"] },
+      { "block": "Block 17", "sub_blocks": ["A", "B", "C", "D", "E", "F"] },
+      { "block": "Block 18", "sub_blocks": ["A", "B", "C", "D", "E", "F"] },
+      { "block": "Block 19", "sub_blocks": ["A", "B", "C", "D", "E", "F"] },
+      { "block": "Block 20", "sub_blocks": ["A", "B", "C", "D", "E", "F"] },
+      { "block": "Block 21", "sub_blocks": ["A", "B", "C", "D", "E", "F"] },
+      { "block": "Block 22", "sub_blocks": ["A", "B", "C", "D", "E", "F"] },
+      { "block": "Block 23", "sub_blocks": ["A", "B", "C", "D", "E", "F"] },
+      { "block": "Block 24", "sub_blocks": ["A", "B", "C", "D", "E", "F"] },
+      { "block": "Block 25", "sub_blocks": ["A", "B", "C", "D", "E", "F"] },
+      { "block": "Block 26", "sub_blocks": ["A", "B", "C", "D", "E", "F"] },
+      { "block": "Block 27", "sub_blocks": ["A", "B", "C", "D", "E", "F"] },
+      { "block": "Block 28", "sub_blocks": ["A", "B", "C", "D", "E", "F"] },
+      { "block": "Block 29", "sub_blocks": ["A", "B", "C", "D", "E", "F"] },
+      { "block": "Block 30", "sub_blocks": ["A", "B", "C", "D", "E", "F"] },
+      { "block": "Block 31", "sub_blocks": ["A", "B", "C", "D", "E", "F"] },
+      { "block": "Block 32", "sub_blocks": ["A", "B", "C", "D", "E", "F"] },
+      { "block": "Block 33", "sub_blocks": ["A", "B", "C", "D", "E", "F"] },
+      { "block": "Block 34", "sub_blocks": ["A", "B", "C", "D", "E", "F"] },
+      { "block": "Block 35", "sub_blocks": ["A", "B", "C", "D", "E", "F"] },
+      { "block": "Block 36", "sub_blocks": ["A", "B", "C", "D", "E", "F"] },
+      { "block": "Block 37", "sub_blocks": ["A", "B", "C", "D", "E", "F"] },
+      { "block": "Block 38", "sub_blocks": ["A", "B", "C", "D", "E", "F"] },
+      { "block": "Block 39", "sub_blocks": ["A", "B", "C", "D", "E", "F"] },
+      { "block": "Block 40", "sub_blocks": ["A", "B", "C", "D", "E", "F"] },
+      { "block": "Block 41", "sub_blocks": ["A", "B", "C", "D", "E", "F"] },
+      { "block": "Block 42", "sub_blocks": ["A", "B", "C", "D", "E", "F"] },
+      { "block": "Block 43", "sub_blocks": ["A", "B", "C", "D", "E", "F"] },
+      { "block": "Block 44", "sub_blocks": ["A", "B", "C", "D", "E", "F"] },
+      { "block": "Block 45", "sub_blocks": ["A", "B", "C", "D", "E", "F"] },
+      { "block": "Block 46", "sub_blocks": ["A", "B", "C", "D", "E", "F"] },
+      { "block": "Block 47", "sub_blocks": ["A", "B", "C", "D", "E", "F"] },
+      { "block": "Block 48", "sub_blocks": ["A", "B", "C", "D", "E", "F"] },
+      { "block": "Block 49", "sub_blocks": ["A", "B", "C", "D", "E", "F"] },
+      { "block": "Block 50", "sub_blocks": ["A", "B", "C", "D", "E", "F"] }
+    ],
+    "room_types": ["Room No", "Any Other"]
+  },
+  "category_types": [
+    {
+      "name": "Academic and Administrative Issues",
+      "master_categories": [
+        {
+          "name": "Academics",
+          "categories": [
+            {
+              "name": "Academics",
+              "dealing_person": "Khushbu Sharma::30538",
+              "sub_categories": [
+                "Backlog / Summer Term Registration",
+                "Behaviour of Staff",
+                "Change of Programme",
+                "Class Makeup / Adjustment",
+                "Classroom Discipline",
+                "Classroom Teaching Feedback",
+                "Continuation of degree /Degree extension",
+                "Continuous Assessment (CA)",
+                "Elective Polling",
+                "Guest Lecture / Workshop / Educational Visit",
+                "Programme Complete Mark",
+                "Scheme / Syllabus / Instruction Plan / Lab Manual / Academic Calendars",
+                "Semester Abroad/ credit Tranfer",
+                "Student Attendance",
+                "Term off",
+                "Time Table"
+              ]
+            },
+            {
+              "name": "EDU Revolution (MOOCs / Value Added Course / Lab)",
+              "dealing_person": "Dr. Shivani Lalotra::26022",
+              "sub_categories": [
+                "EDU Revolution",
+                "MOOCs / Hackthon",
+                "Values Added Courses / Cohert / Lab"
+              ]
+            },
+            {
+              "name": "Course Registration Issues",
+              "dealing_person": "Madhuri::23525",
+              "sub_categories": [
+                "School of AI and Emerging Technologies"
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Administrative Office(Students)",
+          "categories": [
+            {
+              "name": "Concerns related to Faculty/Staff",
+              "dealing_person": "Khushbu Sharma::30538",
+              "sub_categories": [
+                "Behaviour of Staff"
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Admissions",
+          "categories": [
+            {
+              "name": "Admissions",
+              "dealing_person": "Khushbu Sharma::30538",
+              "sub_categories": [
+                "Accomodation disclosure issues",
+                "Admission Query",
+                "Any other issue",
+                "Behaviour of Staff",
+                "Faculty/Staff/Dependent Fee Waiver",
+                "Financial Aid",
+                "ID Card",
+                "Loan Issues (New Admissions)",
+                "Pending Documents (New Admissions)",
+                "Pending Payments (New admissions)",
+                "Referral Policy (Students)",
+                "Refund / Program Transfer (New Admissions)",
+                "Scholarship offered by LPU",
+                "Turnstile"
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Division of Research and Development",
+          "categories": [
+            {
+              "name": "Division of Research and Development",
+              "dealing_person": "Khushbu Sharma::30538",
+              "sub_categories": [
+                "Status of Log Request and Incentives (Book and Book Chapter)",
+                "Status of Log Request and Incentives (Conference Papers)",
+                "Status of Log Request and Incentives (IPR)",
+                "Status of Log Request and Incentives (MOU/Collaboration)",
+                "Status of Log Request and Incentives (Research Grant)",
+                "Status of Log Request and Incentives (Research Papers in Journal)"
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Examination",
+          "categories": [
+            {
+              "name": "Examination",
+              "dealing_person": "Khushbu Sharma::30538",
+              "sub_categories": [
+                "Behaviour of Staff",
+                "Issues related to invigilation/proctoring",
+                "Reappear Registration / Re-evaluation / Scrutiny",
+                "Reappear/Improvement Registration with CA improvement",
+                "Result- On Job Training (OJT)",
+                "Results - Theory/ETP Exams",
+                "Seating Plan - On Job Training (OJT)",
+                "Seating Plan - Theory/ETP Exams",
+                "Seating Plan/Result Community Development Project (CDP)",
+                "Seating Plan/Result- Capstone",
+                "Seating Plan/Result- Dissertation",
+                "Seating Plan/Result-Summer Internship",
+                "Supervisor Allocation- Capstone/Dissertation",
+                "UMC cases"
+              ]
+            }
+          ]
+        },
+        {
+          "name": "External Agency Scholarships and Credit Card Schemes",
+          "categories": [
+            {
+              "name": "State Scholarship Information & Verification",
+              "dealing_person": "Khushbu Sharma::30538",
+              "sub_categories": [
+                "Bihar Students Credit Card Scheme Documents Verification and other queries",
+                "Scholarship Received Proof Submission by the students / Sanctioned Status",
+                "Verification and Eligibility Criteria / Process of External Agency Scholarship Schemes Of All States (Govt. / Private))",
+                "West Bengal Students Credit Card Scheme Documents Verification and other queries"
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Fee and Accounts",
+          "categories": [
+            {
+              "name": "Fee Accounts",
+              "dealing_person": "Khushbu Sharma::30538",
+              "sub_categories": [
+                "Behaviour of Staff",
+                "Demand Letter (for Loan) / Tuition Fee Certificates (for Tax Rebate)",
+                "Fee Refund (Continuing Students) / Reimbursement",
+                "Fee Schedule and Guidelines",
+                "Fee Structure Document (Loan Letter - Continuing Students)",
+                "Refund (for programme complete)",
+                "Scholarship Related Issues",
+                "Tuition/Hostel Fee not updated"
+              ]
+            }
+          ]
+        },
+        {
+          "name": "International Affairs",
+          "categories": []
+        },
+        {
+          "name": "IT-Network/Internet/Wi-fi/UMS",
+          "categories": [
+            {
+              "name": "IT-Network/Internet/Wi-fi/UMS",
+              "dealing_person": "Khushbu Sharma::30538",
+              "has_location_fields": true,
+              "sub_categories": [
+                "Behaviour of Staff",
+                "Internet Access/Speed/Any Other",
+                "LPU Email Password",
+                "Network Cabling Rectification (Network Nodes/LAN/IP Phone/Any other)",
+                "Reliance Jio Wi-fi Setup",
+                "Special Access for Academic Purposes",
+                "UMS Password",
+                "UMS/Software Issue/ Any Other",
+                "Wi-Fi Signals/Connectivity/Any Other"
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Library",
+          "categories": [
+            {
+              "name": "Central Library(Block 37)",
+              "has_subject_field": true,
+              "sub_categories": [
+                "Behaviour of Staff",
+                "Library Fines/Issue & Returns/NO-Dues Clearance",
+                "Library Resources(Books/Newspapers/Journals/Magazines/e-resources/Computer center/Plagiarism Detection Software)",
+                "Library Timings/ Library Discipline /Baggage Counter"
+              ]
+            },
+            {
+              "name": "Library of Mittal School of Business(Block-14)",
+              "has_subject_field": true,
+              "sub_categories": [
+                "Behaviour of Staff",
+                "Library Fines/Issue & Returns/NO-Dues Clearance",
+                "Library Resources(Books/Newspapers/Journals/Magazines/e-resources/Computer center/Plagiarism Detection Software)",
+                "Library Timings/ Library Discipline /Baggage Counter"
+              ]
+            },
+            {
+              "name": "Library of Education(Block-18)",
+              "has_subject_field": true,
+              "sub_categories": [
+                "Behaviour of Staff",
+                "Library Fines/Issue & Returns/NO-Dues Clearance",
+                "Library Resources(Books/Newspapers/Journals/Magazines/e-resources/Computer center/Plagiarism Detection Software)",
+                "Library Timings/ Library Discipline /Baggage Counter"
+              ]
+            },
+            {
+              "name": "Library of School of Law(Block-20)",
+              "has_subject_field": true,
+              "sub_categories": [
+                "Behaviour of Staff",
+                "Library Fines/Issue & Returns/NO-Dues Clearance",
+                "Library Resources(Books/Newspapers/Journals/Magazines/e-resources/Computer center/Plagiarism Detection Software)",
+                "Library Timings/ Library Discipline /Baggage Counter"
+              ]
+            },
+            {
+              "name": "LIT (Pharmacy) Library(Block-4)",
+              "has_subject_field": true,
+              "sub_categories": [
+                "Behaviour of Staff",
+                "Library Fines/Issue & Returns/NO-Dues Clearance",
+                "Library Resources(Books/Newspapers/Journals/Magazines/e-resources/Computer center/Plagiarism Detection Software)",
+                "Library Timings/ Library Discipline /Baggage Counter"
+              ]
+            },
+            {
+              "name": "Library of Architecture and Design(Block-6)",
+              "has_subject_field": true,
+              "sub_categories": [
+                "Behaviour of Staff",
+                "Library Fines/Issue & Returns/NO-Dues Clearance",
+                "Library Resources(Books/Newspapers/Journals/Magazines/e-resources/Computer center/Plagiarism Detection Software)",
+                "Library Timings/ Library Discipline /Baggage Counter"
+              ]
+            },
+            {
+              "name": "Department of Pharmaceutical Sciences Library(Block-7)",
+              "has_subject_field": true,
+              "sub_categories": [
+                "Behaviour of Staff",
+                "Library Fines/Issue & Returns/NO-Dues Clearance",
+                "Library Resources(Books/Newspapers/Journals/Magazines/e-resources/Computer center/Plagiarism Detection Software)",
+                "Library Timings/ Library Discipline /Baggage Counter"
+              ]
+            },
+            {
+              "name": "Library of Hotel Management and Tourism(Block-15B)",
+              "has_subject_field": true,
+              "sub_categories": [
+                "Behaviour of Staff",
+                "Library Fines/Issue & Returns/NO-Dues Clearance",
+                "Library Resources(Books/Newspapers/Journals/Magazines/e-resources/Computer center/Plagiarism Detection Software)",
+                "Library Timings/ Library Discipline /Baggage Counter"
+              ]
+            },
+            {
+              "name": "Library of Mechanical/Civil/Poly(Block-57A)",
+              "has_subject_field": true,
+              "sub_categories": [
+                "Behaviour of Staff",
+                "Library Fines/Issue & Returns/NO-Dues Clearance",
+                "Library Resources(Books/Newspapers/Journals/Magazines/e-resources/Computer center/Plagiarism Detection Software)",
+                "Library Timings/ Library Discipline /Baggage Counter"
+              ]
+            },
+            {
+              "name": "Library of Fashion Design(Block-1)",
+              "has_subject_field": true,
+              "sub_categories": [
+                "Behaviour of Staff",
+                "Library Fines/Issue & Returns/NO-Dues Clearance",
+                "Library Resources(Books/Newspapers/Journals/Magazines/e-resources/Computer center/Plagiarism Detection Software)",
+                "Library Timings/ Library Discipline /Baggage Counter"
+              ]
+            },
+            {
+              "name": "Library of Physical Education(Block-18)",
+              "has_subject_field": true,
+              "sub_categories": [
+                "Behaviour of Staff",
+                "Library Fines/Issue & Returns/NO-Dues Clearance",
+                "Library Resources(Books/Newspapers/Journals/Magazines/e-resources/Computer center/Plagiarism Detection Software)",
+                "Library Timings/ Library Discipline /Baggage Counter"
+              ]
+            },
+            {
+              "name": "Library of Agriculture(Block-57A)",
+              "has_subject_field": true,
+              "sub_categories": [
+                "Behaviour of Staff",
+                "Library Fines/Issue & Returns/NO-Dues Clearance",
+                "Library Resources(Books/Newspapers/Journals/Magazines/e-resources/Computer center/Plagiarism Detection Software)",
+                "Library Timings/ Library Discipline /Baggage Counter"
+              ]
+            },
+            {
+              "name": "School of Allied Medical Sciences Library(Block-4)",
+              "has_subject_field": true,
+              "sub_categories": [
+                "Behaviour of Staff",
+                "Library Fines/Issue & Returns/NO-Dues Clearance",
+                "Library Resources(Books/Newspapers/Journals/Magazines/e-resources/Computer center/Plagiarism Detection Software)",
+                "Library Timings/ Library Discipline /Baggage Counter"
+              ]
+            }
+          ]
+        },
+        {
+          "name": "PEP (Centre for Professional Enhancement)",
+          "categories": [
+            {
+              "name": "PEP Classes",
+              "dealing_person": "Khushbu Sharma::30538",
+              "sub_categories": [
+                "Classes Schedule",
+                "PEP Classes-Duty Leaves"
+              ]
+            },
+            {
+              "name": "Assessment Test",
+              "dealing_person": "Sourav Kumar Attar::24564",
+              "sub_categories": [
+                "Test interface issue"
+              ]
+            },
+            {
+              "name": "Practice Platform",
+              "dealing_person": "Suman Lata::31902",
+              "sub_categories": [
+                "Login Credential Issue"
+              ]
+            },
+            {
+              "name": "Skill Development Courses",
+              "dealing_person": "Suman Lata::31902",
+              "sub_categories": [
+                "Certificates",
+                "Classes Schedule"
+              ]
+            },
+            {
+              "name": "Event/ Workshop/ Activities/ Mock Drives",
+              "dealing_person": "Suman Lata::31902",
+              "sub_categories": [
+                "Duty Leaves",
+                "Schedule / Venue"
+              ]
+            },
+            {
+              "name": "Behaviour of Staff.",
+              "has_subject_field": true,
+              "sub_categories": [
+                "Behaviour of Staff"
+              ]
+            },
+            {
+              "name": "Academic Benefit",
+              "dealing_person": "Khushbu Sharma::30538",
+              "sub_categories": [
+                "Competitive Exam",
+                "Placement/Internship"
+              ]
+            },
+            {
+              "name": "Career Campus Motivation",
+              "dealing_person": "Sharda Pullabhatla::31718",
+              "sub_categories": [
+                "Mittal School of Business"
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Ph.D - Centre for Research Degree Programmes",
+          "categories": [
+            {
+              "name": "Ph.D - Centre for Research Degree Programmes",
+              "dealing_person": "Madhuri::23525",
+              "sub_categories": [
+                "Any Other Ph.D Queries",
+                "Behaviour of Staff",
+                "Course Work",
+                "International Research Exchange Programme/International Co-Supervision Programme",
+                "Ph.D Scholarship / Fellowship Offered by Govt. Agency",
+                "Ph.D Scholarship / Fellowship Offered by LPU",
+                "Ph.D Term Registration",
+                "Pre Submission/Final Thesis Submission",
+                "Research Contingency Grant",
+                "Supervisor (Interaction/Allocation)"
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Ph.D - Research Degree Evaluation Cell",
+          "categories": [
+            {
+              "name": "Ph.D - Research Degree Evaluation Cell",
+              "dealing_person": "Dr. Gaganpreet Kaur Marwah::13760",
+              "sub_categories": [
+                "Annual Seminar",
+                "Behaviour of Staff",
+                "Certificates",
+                "ETP",
+                "ETR",
+                "PhD Certifcate Issuance",
+                "Pre-submission evaluation related",
+                "SAS",
+                "Thesis Evaluation related",
+                "Title Objective Modification Seminar evaluation"
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Placements (Career Services)",
+          "categories": [
+            {
+              "name": "Career Services Policy Registration",
+              "dealing_person": "Amandeep Kaur::31856",
+              "sub_categories": [
+                "Career Services Policy Registration"
+              ]
+            },
+            {
+              "name": "OJT / Internship Request",
+              "dealing_person": "Harpreet Kaur Shera::33251",
+              "sub_categories": [
+                "School of AI and Emerging Technologies"
+              ]
+            },
+            {
+              "name": "Drive Registration / Results, Offer Letter / Joining Status",
+              "dealing_person": "Suruchi::32321",
+              "sub_categories": [
+                "School of AI and Emerging Technologies"
+              ]
+            },
+            {
+              "name": "Placement Drive Duty leaves",
+              "dealing_person": "Suruchi::32321",
+              "sub_categories": [
+                "Placement Drive Duty Leaves"
+              ]
+            },
+            {
+              "name": "Behavior of Staff",
+              "dealing_person": "Khushbu Sharma::30538",
+              "sub_categories": [
+                "Behaviour of Staff"
+              ]
+            },
+            {
+              "name": "Exit from Placement Services",
+              "dealing_person": "Jaspreet Singh::17095",
+              "sub_categories": [
+                "School of AI and Emerging Technologies"
+              ]
+            },
+            {
+              "name": "Summer Training / Internship (4-6 Weeks)",
+              "dealing_person": "Manpreet Kaur::33002",
+              "sub_categories": [
+                "School of AI and Emerging Technologies"
+              ]
+            },
+            {
+              "name": "Proration / Rescheduling of exams",
+              "dealing_person": "Manpreet Kaur::33002",
+              "sub_categories": [
+                "Proration of MTE",
+                "Rescheduling of ETE/ETP"
+              ]
+            },
+            {
+              "name": "Change Of Career Pathway",
+              "dealing_person": "Jaspreet Singh::17095",
+              "sub_categories": [
+                "School of AI and Emerging Technologies"
+              ]
+            },
+            {
+              "name": "Offer Rejection Request",
+              "dealing_person": "Suruchi::32321",
+              "sub_categories": [
+                "School of AI and Emerging Technologies"
+              ]
+            },
+            {
+              "name": "Live Projects",
+              "dealing_person": "Jaspreet Singh::17095",
+              "sub_categories": [
+                "School of AI and Emerging Technologies"
+              ]
+            },
+            {
+              "name": "OJT / Internship Cancellation",
+              "dealing_person": "Jaspreet Singh::17095",
+              "sub_categories": [
+                "School of AI and Emerging Technologies"
+              ]
+            },
+            {
+              "name": "Reinstatement Fee / Fine",
+              "dealing_person": "Mahak::30328",
+              "sub_categories": [
+                "School of AI and Emerging Technologies"
+              ]
+            },
+            {
+              "name": "SPR101/SPR102-Summer Placement Readiness Program",
+              "dealing_person": "Mahak::30328",
+              "sub_categories": [
+                "School of Computer Applications",
+                "School of Computer Science and Engineering"
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Records and Certificates",
+          "categories": [
+            {
+              "name": "Records and Certificates",
+              "dealing_person": "Mahak::30328",
+              "sub_categories": [
+                "Behaviour of Staff",
+                "Certificates(S) / Degree / Academic Transcript",
+                "Change in Name / Address / Contact No.",
+                "E-Sanad",
+                "Letter of Recommendation (LOR)"
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Residential Services",
+          "categories": [
+            {
+              "name": "Boys Apartment",
+              "dealing_person": "Mahak::30328",
+              "has_room_field": true,
+              "has_subject_field": true,
+              "sub_categories": [
+                "Any other issue",
+                "Attendance/Hostel Leaves",
+                "Behaviour of Staff",
+                "Cleanliness",
+                "Medical issues",
+                "Mess",
+                "Security/Discipline",
+                "Washing/Ironing"
+              ]
+            },
+            {
+              "name": "Staff Apartment",
+              "dealing_person": "Mahak::30328",
+              "has_room_field": true,
+              "has_subject_field": true,
+              "sub_categories": [
+                "Any other issue",
+                "Attendance/Hostel Leaves",
+                "Behaviour of Staff",
+                "Cleanliness",
+                "Medical issues",
+                "Mess",
+                "Security/Discipline",
+                "Washing/Ironing"
+              ]
+            },
+            {
+              "name": "Boys Hostel-01",
+              "dealing_person": "Mahak::30328",
+              "has_room_field": true,
+              "has_subject_field": true,
+              "sub_categories": [
+                "Any other issue",
+                "Attendance/Hostel Leaves",
+                "Behaviour of Staff",
+                "Cleanliness",
+                "Medical issues",
+                "Mess",
+                "Security/Discipline",
+                "Washing/Ironing"
+              ]
+            },
+            {
+              "name": "Boys Hostel-02",
+              "dealing_person": "Mahak::30328",
+              "has_room_field": true,
+              "has_subject_field": true,
+              "sub_categories": [
+                "Any other issue",
+                "Attendance/Hostel Leaves",
+                "Behaviour of Staff",
+                "Cleanliness",
+                "Medical issues",
+                "Mess",
+                "Security/Discipline",
+                "Washing/Ironing"
+              ]
+            },
+            {
+              "name": "Boys Hostel-03",
+              "dealing_person": "Mahak::30328",
+              "has_room_field": true,
+              "has_subject_field": true,
+              "sub_categories": [
+                "Any other issue",
+                "Attendance/Hostel Leaves",
+                "Behaviour of Staff",
+                "Cleanliness",
+                "Medical issues",
+                "Mess",
+                "Security/Discipline",
+                "Washing/Ironing"
+              ]
+            },
+            {
+              "name": "Boys Hostel-04",
+              "dealing_person": "Mahak::30328",
+              "has_room_field": true,
+              "has_subject_field": true,
+              "sub_categories": [
+                "Any other issue",
+                "Attendance/Hostel Leaves",
+                "Behaviour of Staff",
+                "Cleanliness",
+                "Medical issues",
+                "Mess",
+                "Security/Discipline",
+                "Washing/Ironing"
+              ]
+            },
+            {
+              "name": "Boys Hostel-05",
+              "dealing_person": "Mahak::30328",
+              "has_room_field": true,
+              "has_subject_field": true,
+              "sub_categories": [
+                "Any other issue",
+                "Attendance/Hostel Leaves",
+                "Behaviour of Staff",
+                "Cleanliness",
+                "Medical issues",
+                "Mess",
+                "Security/Discipline",
+                "Washing/Ironing"
+              ]
+            },
+            {
+              "name": "Boys Hostel-06",
+              "dealing_person": "Mahak::30328",
+              "has_room_field": true,
+              "has_subject_field": true,
+              "sub_categories": [
+                "Any other issue",
+                "Attendance/Hostel Leaves",
+                "Behaviour of Staff",
+                "Cleanliness",
+                "Medical issues",
+                "Mess",
+                "Security/Discipline",
+                "Washing/Ironing"
+              ]
+            },
+            {
+              "name": "Boys Hostel-07",
+              "dealing_person": "Mahak::30328",
+              "has_room_field": true,
+              "has_subject_field": true,
+              "sub_categories": [
+                "Any other issue",
+                "Attendance/Hostel Leaves",
+                "Behaviour of Staff",
+                "Cleanliness",
+                "Medical issues",
+                "Mess",
+                "Security/Discipline",
+                "Washing/Ironing"
+              ]
+            },
+            {
+              "name": "Girls Hostel-07",
+              "dealing_person": "Mahak::30328",
+              "has_room_field": true,
+              "has_subject_field": true,
+              "sub_categories": [
+                "Any other issue",
+                "Attendance/Hostel Leaves",
+                "Behaviour of Staff",
+                "Cleanliness",
+                "Medical issues",
+                "Mess",
+                "Security/Discipline",
+                "Washing/Ironing"
+              ]
+            },
+            {
+              "name": "Girls Hostel-01",
+              "dealing_person": "Mahak::30328",
+              "has_room_field": true,
+              "has_subject_field": true,
+              "sub_categories": [
+                "Any other issue",
+                "Attendance/Hostel Leaves",
+                "Behaviour of Staff",
+                "Cleanliness",
+                "Medical issues",
+                "Mess",
+                "Security/Discipline",
+                "Washing/Ironing"
+              ]
+            },
+            {
+              "name": "Girls Hostel-02",
+              "dealing_person": "Mahak::30328",
+              "has_room_field": true,
+              "has_subject_field": true,
+              "sub_categories": [
+                "Any other issue",
+                "Attendance/Hostel Leaves",
+                "Behaviour of Staff",
+                "Cleanliness",
+                "Medical issues",
+                "Mess",
+                "Security/Discipline",
+                "Washing/Ironing"
+              ]
+            },
+            {
+              "name": "Girls Hostel-03",
+              "dealing_person": "Mahak::30328",
+              "has_room_field": true,
+              "has_subject_field": true,
+              "sub_categories": [
+                "Any other issue",
+                "Attendance/Hostel Leaves",
+                "Behaviour of Staff",
+                "Cleanliness",
+                "Medical issues",
+                "Mess",
+                "Security/Discipline",
+                "Washing/Ironing"
+              ]
+            },
+            {
+              "name": "Girls Hostel-04",
+              "dealing_person": "Mahak::30328",
+              "has_room_field": true,
+              "has_subject_field": true,
+              "sub_categories": [
+                "Any other issue",
+                "Attendance/Hostel Leaves",
+                "Behaviour of Staff",
+                "Cleanliness",
+                "Medical issues",
+                "Mess",
+                "Security/Discipline",
+                "Washing/Ironing"
+              ]
+            },
+            {
+              "name": "Girls Hostel-05",
+              "dealing_person": "Mahak::30328",
+              "has_room_field": true,
+              "has_subject_field": true,
+              "sub_categories": [
+                "Any other issue",
+                "Attendance/Hostel Leaves",
+                "Behaviour of Staff",
+                "Cleanliness",
+                "Medical issues",
+                "Mess",
+                "Security/Discipline",
+                "Washing/Ironing"
+              ]
+            },
+            {
+              "name": "Girls Hostel-06",
+              "dealing_person": "Mahak::30328",
+              "has_room_field": true,
+              "has_subject_field": true,
+              "sub_categories": [
+                "Any other issue",
+                "Attendance/Hostel Leaves",
+                "Behaviour of Staff",
+                "Cleanliness",
+                "Medical issues",
+                "Mess",
+                "Security/Discipline",
+                "Washing/Ironing"
+              ]
+            },
+            {
+              "name": "Residential Services (Hostel Allotment/Transfer)",
+              "dealing_person": "Mahak::30328",
+              "has_room_field": true,
+              "has_subject_field": true,
+              "sub_categories": [
+                "Any other issue",
+                "Behaviour of Staff",
+                "Electricity Bills Issue",
+                "Hostel Allotment",
+                "Hostel Transfer",
+                "Residential Fee Related issues"
+              ]
+            },
+            {
+              "name": "B.H-5 C",
+              "dealing_person": "Mahak::30328",
+              "has_room_field": true,
+              "has_subject_field": true,
+              "sub_categories": [
+                "Any other issue",
+                "Attendance/Hostel Leaves",
+                "Behaviour of Staff",
+                "Cleanliness",
+                "Medical issues",
+                "Mess",
+                "Security/Discipline",
+                "Washing/Ironing"
+              ]
+            },
+            {
+              "name": "Girls Studios-12",
+              "dealing_person": "Mahak::30328",
+              "has_room_field": true,
+              "has_subject_field": true,
+              "sub_categories": [
+                "Any other issue",
+                "Attendance/Hostel Leaves",
+                "Behaviour of Staff",
+                "Cleanliness",
+                "Medical issues",
+                "Mess",
+                "Security/Discipline",
+                "Washing/Ironing"
+              ]
+            },
+            {
+              "name": "Girls Studios 11",
+              "dealing_person": "Mahak::30328",
+              "has_room_field": true,
+              "has_subject_field": true,
+              "sub_categories": [
+                "Any other issue",
+                "Attendance/Hostel Leaves",
+                "Behaviour of Staff",
+                "Cleanliness",
+                "Medical issues",
+                "Mess",
+                "Security/Discipline",
+                "Washing/Ironing"
+              ]
+            },
+            {
+              "name": "Boys Studios 11",
+              "dealing_person": "Mahak::30328",
+              "has_room_field": true,
+              "has_subject_field": true,
+              "sub_categories": [
+                "Any other issue",
+                "Attendance/Hostel Leaves",
+                "Behaviour of Staff",
+                "Cleanliness",
+                "Medical issues",
+                "Mess",
+                "Security/Discipline",
+                "Washing/Ironing"
+              ]
+            },
+            {
+              "name": "Boys Studios 12",
+              "dealing_person": "Mahak::30328",
+              "has_room_field": true,
+              "has_subject_field": true,
+              "sub_categories": [
+                "Any other issue",
+                "Attendance/Hostel Leaves",
+                "Behaviour of Staff",
+                "Cleanliness",
+                "Medical issues",
+                "Mess",
+                "Security/Discipline",
+                "Washing/Ironing"
+              ]
+            },
+            {
+              "name": "Boys Studios 13",
+              "dealing_person": "Mahak::30328",
+              "has_room_field": true,
+              "has_subject_field": true,
+              "sub_categories": [
+                "Any other issue",
+                "Attendance/Hostel Leaves",
+                "Behaviour of Staff",
+                "Cleanliness",
+                "Medical issues",
+                "Mess",
+                "Security/Discipline",
+                "Washing/Ironing"
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Security and Safety",
+          "categories": [
+            {
+              "name": "Sector-1 (Building 1 to 12 And 18 to 23)",
+              "dealing_person": "Mahak::30328",
+              "has_subject_field": true,
+              "sub_categories": [
+                "Any other issue",
+                "Behaviour of Staff",
+                "Eve Teasing",
+                "Fighting",
+                "Miscellaneous Issues",
+                "Misconduct",
+                "Receiving threatening Calls/Emails",
+                "Theft"
+              ]
+            },
+            {
+              "name": "Sector- 2 (Building 13 to 16 And 25 to 39)",
+              "dealing_person": "Mahak::30328",
+              "has_subject_field": true,
+              "sub_categories": [
+                "Any other issue",
+                "Behaviour of Staff",
+                "Eve Teasing",
+                "Fighting",
+                "Miscellaneous Issues",
+                "Misconduct",
+                "Receiving threatening Calls/Emails",
+                "Theft"
+              ]
+            },
+            {
+              "name": "Sector- 3 (Building 40 to 51)",
+              "dealing_person": "Mahak::30328",
+              "has_subject_field": true,
+              "sub_categories": [
+                "Any other issue",
+                "Behaviour of Staff",
+                "Eve Teasing",
+                "Fighting",
+                "Miscellaneous Issues",
+                "Misconduct",
+                "Receiving threatening Calls/Emails",
+                "Theft"
+              ]
+            },
+            {
+              "name": "Sector- 4 (Building 52 to 58)",
+              "dealing_person": "Mahak::30328",
+              "has_subject_field": true,
+              "sub_categories": [
+                "Any other issue",
+                "Behaviour of Staff",
+                "Eve Teasing",
+                "Fighting",
+                "Miscellaneous Issues",
+                "Misconduct",
+                "Receiving threatening Calls/Emails",
+                "Theft"
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Student Relationship (DSR)",
+          "categories": [
+            {
+              "name": "Behaviour of Staff",
+              "dealing_person": "Khushbu Sharma::30538",
+              "has_subject_field": true,
+              "sub_categories": [
+                "Behaviour of Staff"
+              ]
+            },
+            {
+              "name": "Academic Support",
+              "dealing_person": "Khushbu Sharma::30538",
+              "sub_categories": [
+                "Additional tutoring classes",
+                "Recoup / Remedial Classes",
+                "Self Learning Material (SLM)"
+              ]
+            },
+            {
+              "name": "Mentorship",
+              "dealing_person": "Dr. Riddima Singh::33164",
+              "sub_categories": [
+                "Mentorship"
+              ]
+            },
+            {
+              "name": "Counselling and Happiness",
+              "dealing_person": "Dr. Riddima Singh::33164",
+              "sub_categories": [
+                "Counselling and Happiness",
+                "Positive Counseling Cell",
+                "Workshop and Traning Cell"
+              ]
+            },
+            {
+              "name": "Concern related to pending registration",
+              "dealing_person": "Sahil Uttam::19174",
+              "sub_categories": [
+                "Concern related to pending registration"
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Student Services",
+          "categories": [
+            {
+              "name": "Transport Services",
+              "dealing_person": "Sahil Uttam::19174",
+              "sub_categories": [
+                "Behaviour of Staff",
+                "Pick Up Point/Bus Stop",
+                "Schedule / Timing",
+                "Seat Allocation/ De Allocation",
+                "Transport Fee/Charges"
+              ]
+            },
+            {
+              "name": "House Keeping",
+              "dealing_person": "Sahil Uttam::19174",
+              "has_location_fields": true,
+              "has_room_field": true,
+              "has_subject_field": true,
+              "sub_categories": [
+                "Behaviour of Staff",
+                "Cleanliness",
+                "Pest Control"
+              ]
+            },
+            {
+              "name": "Vendor and Contractor Management",
+              "dealing_person": "Sahil Uttam::19174",
+              "sub_categories": [
+                "Amusements Shops - Q Lounge ,Bowling Ally, Shooting Range",
+                "Banks and ATMs",
+                "Behaviour of Staff",
+                "Food Kiosk",
+                "Hostel Vendors (Departmental stores, Canteen, Saloons and Beauty Parlors, Others)",
+                "Laundry",
+                "Mess",
+                "Mess QR Code Scanning",
+                "Terrace Cafe",
+                "Tuck Shops",
+                "Unimall"
+              ]
+            },
+            {
+              "name": "Health Services",
+              "dealing_person": "Sahil Uttam::19174",
+              "sub_categories": [
+                "Ambulance Services",
+                "Any other issue",
+                "Behaviour of Staff",
+                "Medical Lab Services",
+                "OPD / Hygiene / Chemist / Medicine"
+              ]
+            },
+            {
+              "name": "Alumni Cell",
+              "dealing_person": "Sahil Uttam::19174",
+              "sub_categories": [
+                "Alumni Related Query",
+                "Behaviour of Staff"
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Student Welfare (DSW)",
+          "categories": [
+            {
+              "name": "Community Service Cell",
+              "dealing_person": "Sahil Uttam::19174",
+              "sub_categories": [
+                "Behaviour of Staff",
+                "NCC",
+                "NSS"
+              ]
+            },
+            {
+              "name": "Department of Cultural Affairs",
+              "dealing_person": "Sahil Uttam::19174",
+              "sub_categories": [
+                "Behaviour of Staff",
+                "Cultural clubs related queries (e.g Music, Dance, Threatre,Fine Arts & Literary)",
+                "Cultural Performances/Activities",
+                "Events Certificates (Spectra/ One India/One World etc)",
+                "General Queries"
+              ]
+            },
+            {
+              "name": "Department of Sports",
+              "dealing_person": "Sahil Uttam::19174",
+              "sub_categories": [
+                "Availability of Coaches",
+                "Behaviour of Staff",
+                "Duty Leave facility",
+                "Equipment Facility",
+                "Play Ground Facility (In Campus)",
+                "Sports certificates and Medals"
+              ]
+            },
+            {
+              "name": "Student Entrepreneurship Cell",
+              "dealing_person": "Sahil Uttam::19174",
+              "sub_categories": [
+                "Behaviour of Staff",
+                "Entrepreneurship Projects"
+              ]
+            },
+            {
+              "name": "Student Organization Cell",
+              "dealing_person": "Sahil Uttam::19174",
+              "sub_categories": [
+                "Behaviour of Staff",
+                "General Queries",
+                "Student Employment (Continuing)",
+                "Student Organization"
+              ]
+            },
+            {
+              "name": "Y-TV Cell",
+              "dealing_person": "Sahil Uttam::19174",
+              "sub_categories": [
+                "Behaviour of Staff",
+                "Y- TV Video Packages"
+              ]
+            },
+            {
+              "name": "Department of Youth Capital",
+              "dealing_person": "Sahil Uttam::19174",
+              "sub_categories": [
+                "Behaviour of Staff",
+                "Concoction",
+                "Magnitude",
+                "Off Campus Participation - Duty Leave",
+                "Off Campus Participation - Reimbursements",
+                "Youth Vibe - LPU Global Youth Fest"
+              ]
+            },
+            {
+              "name": "Student Entertainment And Event Management Cell",
+              "dealing_person": "Sahil Uttam::19174",
+              "sub_categories": [
+                "Behaviour of Staff",
+                "Event Duty Leave & Certificates",
+                "Event queries",
+                "Event Volunteering Facility"
+              ]
+            },
+            {
+              "name": "Student Reserch And Project Cell",
+              "dealing_person": "Sahil Uttam::19174",
+              "sub_categories": [
+                "Behaviour of Staff",
+                "Duty Leaves and reimbursement",
+                "General Queries",
+                "Project Allocation",
+                "Project Idea Proposal & Processing",
+                "Space Allocation",
+                "Tools and Lab Source"
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Uniform",
+          "categories": [
+            {
+              "name": "Uniform",
+              "dealing_person": "Deepak Kumar Sharma::13703",
+              "has_subject_field": true,
+              "sub_categories": [
+                "Uniform."
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -5,6 +5,7 @@
 # Binaries and logs
 *.exe
 *.log
+*.pem
 
 # Local data & environment
 .env

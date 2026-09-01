@@ -3,397 +3,877 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>UniAssist AI — Official University Student Support</title>
-  <meta name="description" content="AI-Powered First-Level Student Support Layer. Instant answers with official policy citations, database lookups, and RMS escalation." />
+  <title>Relationship Management System (RMS) — Lovely Professional University</title>
+  <meta name="description" content="Official LPU Relationship Management System powered by React & AI Pre-Filing Assistant." />
+  
+  <!-- Fonts -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Open+Sans:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
+  
+  <!-- Stylesheet -->
   <link rel="stylesheet" href="/static/style.css" />
+
+  <!-- React 18, ReactDOM & Babel -->
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js" crossorigin></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js" crossorigin></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
 </head>
 <body>
-  <div class="app-layout">
-    <!-- ── Sidebar ─────────────────────────────────────────────────── -->
-    <aside class="sidebar" id="sidebar">
-      <!-- Brand header -->
-      <div class="sidebar-header">
-        <div class="brand">
-          <div class="brand-badge">
-            <svg class="brand-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M22 10v6M2 10l10-5 10 5-10 5z"/>
-              <path d="M6 12v5c3 3 9 3 12 0v-5"/>
-            </svg>
-          </div>
-          <div class="brand-text">
-            <span class="brand-title">UniAssist <span class="brand-pill">AI</span></span>
-            <span class="brand-sub">University Student Support</span>
-          </div>
-        </div>
-      </div>
 
-      <!-- Student profile card -->
-      <div class="student-card" id="studentCard" title="Click to edit student info">
-        <div class="student-avatar" id="studentAvatar">RD</div>
-        <div class="student-details">
-          <div class="student-name" id="studentNameDisplay">Ravi Dahiya</div>
-          <div class="student-id" id="studentIdDisplay">Reg ID: 22BCS1014</div>
-        </div>
-        <button class="student-edit-btn" id="editProfileBtn" aria-label="Edit Profile">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <path d="M12 20h9M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/>
-          </svg>
-        </button>
-      </div>
+  <!-- React Root Container -->
+  <div id="root"></div>
 
-      <!-- Category Filter Tabs -->
-      <div class="category-section">
-        <div class="section-label">Knowledge Category</div>
-        <div class="category-pills">
-          <button class="cat-pill active" data-category="all">All</button>
-          <button class="cat-pill" data-category="academic">Academic</button>
-          <button class="cat-pill" data-category="hostel">Hostel</button>
-          <button class="cat-pill" data-category="fees">Fees</button>
-          <button class="cat-pill" data-category="examination">Exams</button>
-          <button class="cat-pill" data-category="scholarships">Scholarships</button>
-        </div>
-      </div>
+  <!-- React Application Source -->
+  <script type="text/babel">
+    const { useState, useEffect, useMemo } = React;
 
-      <!-- Quick topic navigations -->
-      <nav class="sidebar-nav" id="sidebarNav">
-        <div class="section-label">Quick Policy Queries</div>
-        <div class="topic-list" id="topicList">
-          <button class="topic-chip" data-cat="academic" data-prompt="What is the minimum attendance percentage required to appear in the end-term examination?">
-            <span class="chip-icon">📋</span>
-            <span class="chip-text">75% Attendance Rule</span>
-          </button>
-          <button class="topic-chip" data-cat="academic" data-prompt="How do I apply for a medical leave or condonation of attendance?">
-            <span class="chip-icon">🏥</span>
-            <span class="chip-text">Medical Leave & Condonation</span>
-          </button>
-          <button class="topic-chip" data-cat="hostel" data-prompt="What is the procedure and eligibility to change my hostel room or block?">
-            <span class="chip-icon">🏠</span>
-            <span class="chip-text">Hostel Room Change</span>
-          </button>
-          <button class="topic-chip" data-cat="fees" data-prompt="What is the semester fee payment deadline and fine structure for late payment?">
-            <span class="chip-icon">💳</span>
-            <span class="chip-text">Fee Deadlines & Late Fines</span>
-          </button>
-          <button class="topic-chip" data-cat="examination" data-prompt="What is the procedure and fee for applying for a reappear exam or re-evaluation?">
-            <span class="chip-icon">📝</span>
-            <span class="chip-text">Reappear & Re-evaluation</span>
-          </button>
-          <button class="topic-chip" data-cat="scholarships" data-prompt="Who is eligible for merit-based and government scholarships, and what documents are required?">
-            <span class="chip-icon">🎓</span>
-            <span class="chip-text">Scholarship Eligibility</span>
-          </button>
-        </div>
-      </nav>
+    // ── Application Component ──────────────────────────────────────────────
+    function App() {
+      // Navigation & Step State
+      const [activeTab, setActiveTab] = useState("log"); // 'log' | 'history'
+      const [step, setStep] = useState(1); // 1: Intake, 2: AI Answer, 3: Auto-Filled Form, 4: Confirmed, 'resolved'
+      const [loading, setLoading] = useState(false);
+      const [toast, setToast] = useState({ show: false, message: "", type: "info" });
 
-      <!-- Sidebar footer -->
-      <div class="sidebar-footer">
-        <button class="btn-new-chat" id="newChatBtn">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M12 5v14M5 12h14"/>
-          </svg>
-          New Conversation
-        </button>
+      // Taxonomy from backend
+      const [taxonomy, setTaxonomy] = useState(null);
 
-        <div class="status-card" id="statusCard" role="button" tabindex="0" title="Click to view Knowledge Base Stats">
-          <div class="status-indicator">
-            <span class="status-dot" id="statusDot"></span>
-            <span class="status-text" id="statusText">Checking System...</span>
-          </div>
-          <svg class="status-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <polyline points="9 18 15 12 9 6"></polyline>
-          </svg>
-        </div>
-      </div>
-    </aside>
+      // Form State
+      const [categoryType, setCategoryType] = useState("Academic and Administrative Issues");
+      const [messageType, setMessageType] = useState("Grievance");
+      const [subject, setSubject] = useState("");
+      const [description, setDescription] = useState("");
+      const [contactNo, setContactNo] = useState("");
+      
+      // Cascading Category Selections
+      const [masterCategory, setMasterCategory] = useState("");
+      const [category, setCategory] = useState("");
+      const [subCategory, setSubCategory] = useState("");
+      const [dealingOfficial, setDealingOfficial] = useState("");
+      const [searchQuery, setSearchQuery] = useState("");
+      const [searchResults, setSearchResults] = useState([]);
+      const [isSearchOpen, setIsSearchOpen] = useState(false);
 
-    <!-- ── Main Chat Canvas ─────────────────────────────────────────── -->
-    <main class="main" id="main">
-      <!-- Top app navigation bar -->
-      <header class="topbar">
-        <div class="topbar-left">
-          <button class="icon-btn mobile-menu-btn" id="hamburger" aria-label="Toggle Sidebar">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-              <line x1="3" y1="12" x2="21" y2="12"></line>
-              <line x1="3" y1="6" x2="21" y2="6"></line>
-              <line x1="3" y1="18" x2="21" y2="18"></line>
-            </svg>
-          </button>
-          <div class="channel-info">
-            <span class="channel-title">Official Student Knowledge Base</span>
-            <span class="channel-badge" id="activeCategoryBadge">All Categories</span>
-          </div>
-        </div>
+      // AI Response State
+      const [aiResult, setAiResult] = useState(null);
 
-        <div class="topbar-right">
-          <button class="topbar-btn" id="rmsHelpBtn" title="How RMS Escalation Works">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-              <circle cx="12" cy="12" r="10"></circle>
-              <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"></path>
-              <line x1="12" y1="17" x2="12.01" y2="17"></line>
-            </svg>
-            <span>RMS Guide</span>
-          </button>
-          <button class="topbar-btn" id="kbStatsBtn" title="Knowledge Base Metrics">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-              <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path>
-              <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path>
-            </svg>
-            <span>Knowledge Base</span>
-          </button>
-        </div>
-      </header>
+      // Ticket Confirmation & History State
+      const [confirmedTicket, setConfirmedTicket] = useState(null);
+      const [historyList, setHistoryList] = useState([
+        {
+          refNo: "LPU-RMS-78241901",
+          categoryPath: "Academics > Examination > Results - Theory/ETP Exams",
+          subject: "Clarification regarding ETP marks discrepancy in MTH166",
+          loggedDate: "2026-08-14",
+          status: "Resolved",
+          official: "Khushbu Sharma (30538)",
+          rating: "⭐⭐⭐⭐⭐"
+        },
+        {
+          refNo: "LPU-RMS-78210342",
+          categoryPath: "Fee and Accounts > Fee Accounts > Tuition/Hostel Fee not updated",
+          subject: "Odd Semester Hostel Fee receipt generation",
+          loggedDate: "2026-07-28",
+          status: "Resolved",
+          official: "Khushbu Sharma (30538)",
+          rating: "⭐⭐⭐⭐"
+        }
+      ]);
 
-      <!-- Chat scroll area -->
-      <div class="chat-viewport" id="chatViewport">
-        <!-- Welcome Hero View -->
-        <div class="welcome-container" id="welcomeContainer">
-          <div class="welcome-hero">
-            <div class="hero-glow"></div>
-            <div class="hero-badge">
-              <span class="sparkle">✨</span> Verified University Knowledge Layer
+      // Load Taxonomy on Mount
+      useEffect(() => {
+        fetch("/api/rms/taxonomy")
+          .then(res => res.json())
+          .then(data => {
+            setTaxonomy(data);
+            if (data.message_types && data.message_types.length > 0) {
+              setMessageType(data.message_types[0]);
+            }
+          })
+          .catch(err => {
+            console.error("Taxonomy fetch error:", err);
+            showNotification("Could not load categories. Using fallback defaults.", "warning");
+          });
+      }, []);
+
+      // Toast Notification Helper
+      const showNotification = (message, type = "info") => {
+        setToast({ show: true, message, type });
+        setTimeout(() => setToast({ show: false, message: "", type: "info" }), 3500);
+      };
+
+      // Available Master Categories based on Category Type
+      const availableMasterCategories = useMemo(() => {
+        if (!taxonomy || !taxonomy.category_types) return [];
+        const ct = taxonomy.category_types.find(c => c.name === categoryType);
+        return ct ? (ct.master_categories || []) : [];
+      }, [taxonomy, categoryType]);
+
+      // Available Categories based on Master Category
+      const availableCategories = useMemo(() => {
+        const mc = availableMasterCategories.find(m => m.name === masterCategory);
+        return mc ? (mc.categories || []) : [];
+      }, [availableMasterCategories, masterCategory]);
+
+      // Available Sub Categories based on Category
+      const availableSubCategories = useMemo(() => {
+        const cat = availableCategories.find(c => c.name === category);
+        return cat ? (cat.sub_categories || []) : [];
+      }, [availableCategories, category]);
+
+      // Sync Dealing Official when Category Changes
+      useEffect(() => {
+        const cat = availableCategories.find(c => c.name === category);
+        if (cat && cat.dealing_person) {
+          const parts = cat.dealing_person.split("::");
+          const name = parts[0];
+          const code = parts[1] ? ` (${parts[1]})` : "";
+          setDealingOfficial(`${name}${code}`);
+        } else if (aiResult && aiResult.category && aiResult.category.dealing_official) {
+          const name = aiResult.category.dealing_official;
+          const code = aiResult.category.official_code ? ` (${aiResult.category.official_code})` : "";
+          setDealingOfficial(`${name}${code}`);
+        } else {
+          setDealingOfficial("Assigned automatically upon submission");
+        }
+      }, [category, availableCategories, aiResult]);
+
+      // Instant Category Search filter
+      useEffect(() => {
+        if (!searchQuery || searchQuery.trim().length < 2 || !taxonomy || !taxonomy.category_types) {
+          setSearchResults([]);
+          setIsSearchOpen(false);
+          return;
+        }
+
+        const q = searchQuery.toLowerCase();
+        const results = [];
+
+        for (const ct of taxonomy.category_types) {
+          for (const mc of ct.master_categories || []) {
+            for (const cat of mc.categories || []) {
+              const matchedSubs = (cat.sub_categories || []).filter(sub => sub.toLowerCase().includes(q));
+              if (cat.name.toLowerCase().includes(q) || matchedSubs.length > 0) {
+                results.push({
+                  categoryType: ct.name,
+                  masterCategory: mc.name,
+                  category: cat.name,
+                  subCategory: matchedSubs[0] || (cat.sub_categories ? cat.sub_categories[0] : ""),
+                  dealingPerson: cat.dealing_person || ""
+                });
+              }
+            }
+          }
+        }
+
+        setSearchResults(results.slice(0, 6));
+        setIsSearchOpen(results.length > 0);
+      }, [searchQuery, taxonomy]);
+
+      const selectSearchResult = (item) => {
+        setCategoryType(item.categoryType);
+        setMasterCategory(item.masterCategory);
+        setCategory(item.category);
+        setSubCategory(item.subCategory);
+        setSearchQuery("");
+        setIsSearchOpen(false);
+        showNotification(`Selected: ${item.masterCategory} > ${item.category}`);
+      };
+
+      // ── Step 1: Submit to AI Pre-Check ──────────────────────────────────
+      const handleCheckWithAI = async (e) => {
+        e.preventDefault();
+        if (!subject.trim() || subject.trim().length < 3) {
+          showNotification("Please enter a subject (minimum 3 characters).", "warning");
+          return;
+        }
+        if (!description.trim() || description.trim().length < 10) {
+          showNotification("Please describe your problem in detail (minimum 10 characters).", "warning");
+          return;
+        }
+
+        setLoading(true);
+
+        try {
+          const res = await fetch("/api/rms/preflight", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ subject: subject.trim(), description: description.trim() })
+          });
+
+          if (!res.ok) throw new Error(`Server returned status ${res.status}`);
+
+          const data = await res.json();
+          setAiResult(data);
+
+          // Pre-populate category selections for Screen 3
+          if (data.category) {
+            setCategoryType(data.category.category_type || "Academic and Administrative Issues");
+            setMasterCategory(data.category.master_category || "");
+            setCategory(data.category.category || "");
+            setSubCategory(data.category.sub_category || "");
+            if (data.category.dealing_official) {
+              const code = data.category.official_code ? ` (${data.category.official_code})` : "";
+              setDealingOfficial(`${data.category.dealing_official}${code}`);
+            }
+          }
+
+          setStep(2);
+          window.scrollTo({ top: 0, behavior: "smooth" });
+        } catch (err) {
+          console.error("AI pre-check failed:", err);
+          showNotification("AI pre-check unavailable. Proceeding directly to manual RMS form.", "warning");
+          setStep(3);
+        } finally {
+          setLoading(false);
+        }
+      };
+
+      // ── Step 2: Handle Resolved (Deflection) ─────────────────────────────
+      const handleMarkResolved = () => {
+        showNotification("🎉 Issue resolved without ticket creation! Saved administrative time.", "success");
+        setStep("resolved");
+      };
+
+      // ── Step 3: Submit Official RMS ──────────────────────────────────────
+      const handleSubmitRMS = (e) => {
+        e.preventDefault();
+
+        if (!masterCategory || !category || !subCategory) {
+          showNotification("Please select Master Category, Category, and Sub Category.", "warning");
+          return;
+        }
+
+        if (!contactNo || contactNo.length !== 10 || !/^\d+$/.test(contactNo)) {
+          showNotification("Please enter a valid 10-digit mobile contact number.", "warning");
+          return;
+        }
+
+        if (!subject.trim() || !description.trim()) {
+          showNotification("Subject and description cannot be empty.", "warning");
+          return;
+        }
+
+        const newRef = "LPU-RMS-" + Math.floor(10000000 + Math.random() * 90000000);
+        const today = new Date().toISOString().split("T")[0];
+
+        const ticket = {
+          refNo: newRef,
+          categoryPath: `${masterCategory} > ${category} > ${subCategory}`,
+          masterCategory,
+          categoryPathShort: `${category} > ${subCategory}`,
+          subject,
+          description,
+          official: dealingOfficial || "Academic Authority",
+          loggedDate: today,
+          status: "Pending",
+          rating: "Pending"
+        };
+
+        setConfirmedTicket(ticket);
+        setHistoryList([ticket, ...historyList]);
+        setStep(4);
+        window.scrollTo({ top: 0, behavior: "smooth" });
+        showNotification("RMS Request Logged Successfully!", "success");
+      };
+
+      const handleResetFlow = () => {
+        setStep(1);
+        setSubject("");
+        setDescription("");
+        setContactNo("");
+        setAiResult(null);
+        setConfirmedTicket(null);
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      };
+
+      return (
+        <div className="app-container">
+          
+          {/* ── Header ──────────────────────────────────────────── */}
+          <header className="lpu-header">
+            <div className="header-container">
+              <div className="header-left">
+                <img src="/static/logo.svg" alt="LPU" className="header-logo" />
+              </div>
+              <div className="header-center">
+                <h1 className="header-title">Relationship Management System <span className="rms-orange">(RMS)</span></h1>
+              </div>
+              <div className="header-right">
+                <a href="https://ums.lpu.in" target="_blank" rel="noopener noreferrer" className="ums-home-link">UMS Home</a>
+              </div>
             </div>
-            <h1 class="hero-title">
-              What can I assist you with, <span class="student-name-hero" id="heroStudentName">Student</span>?
-            </h1>
-            <p class="hero-subtitle">
-              Get instant, trustworthy answers sourced directly from official university regulations, policies, and academic guidelines with strict verification.
-            </p>
+            <div className="header-stripe"></div>
+          </header>
 
-            <!-- Quick categorized starter cards -->
-            <div class="starter-grid">
-              <div class="starter-card" data-prompt="What is the minimum attendance requirement to appear for exams and what is the condonation process?">
-                <div class="starter-icon" style="background: rgba(59, 130, 246, 0.15); color: #3b82f6;">📊</div>
-                <div class="starter-info">
-                  <h3>Attendance & Leaves</h3>
-                  <p>75% criteria, medical leave submission, and debarment rules.</p>
-                </div>
+          {/* ── Main Canvas ──────────────────────────────────────── */}
+          <main className="main-canvas">
+            <div className="portal-wrapper">
+
+              {/* Floating Tab Header */}
+              <div className="floating-tab-container">
+                <button 
+                  className={`nav-tab ${activeTab === "log" ? "active" : ""}`}
+                  onClick={() => { setActiveTab("log"); if (step === "resolved" || step === 4) setStep(1); }}
+                >
+                  <svg className="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
+                  </svg>
+                  <span>Log Request</span>
+                </button>
+                <button 
+                  className={`nav-tab ${activeTab === "history" ? "active" : ""}`}
+                  onClick={() => setActiveTab("history")}
+                >
+                  <svg className="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <line x1="8" y1="6" x2="21" y2="6"></line>
+                    <line x1="8" y1="12" x2="21" y2="12"></line>
+                    <line x1="8" y1="18" x2="21" y2="18"></line>
+                    <line x1="3" y1="6" x2="3.01" y2="6"></line>
+                    <line x1="3" y1="12" x2="3.01" y2="12"></line>
+                    <line x1="3" y1="18" x2="3.01" y2="18"></line>
+                  </svg>
+                  <span>RMS History</span>
+                </button>
               </div>
 
-              <div class="starter-card" data-prompt="What are the hostel allotment guidelines, late entry rules, and room change procedures?">
-                <div class="starter-icon" style="background: rgba(168, 85, 247, 0.15); color: #a855f7;">🏠</div>
-                <div class="starter-info">
-                  <h3>Hostel & Facilities</h3>
-                  <p>Room allocation, curfew hours, visitor policies, and block changes.</p>
-                </div>
-              </div>
+              {/* White Portal Card */}
+              <div className="portal-card">
 
-              <div class="starter-card" data-prompt="What is the semester fee payment schedule, fine for delayed payment, and refund policy?">
-                <div class="starter-icon" style="background: rgba(34, 197, 94, 0.15); color: #22c55e;">💳</div>
-                <div class="starter-info">
-                  <h3>Fees & Deadlines</h3>
-                  <p>Tuition breakdown, late fee penalties, installment options.</p>
-                </div>
-              </div>
+                {activeTab === "history" ? (
+                  /* ── RMS History View ─────────────────────────────── */
+                  <div className="screen-view active">
+                    <div className="history-header">
+                      <h3>My RMS Request History</h3>
+                      <p>Track request lifecycle, deputy secretary remarks, and resolution status.</p>
+                    </div>
 
-              <div class="starter-card" data-prompt="How do I register for reappear exams, and what is the procedure for answer sheet re-evaluation?">
-                <div class="starter-icon" style="background: rgba(245, 158, 11, 0.15); color: #f59e0b;">📝</div>
-                <div class="starter-info">
-                  <h3>Exams & Grading</h3>
-                  <p>Reappear applications, CGPA calculation, re-checking rules.</p>
-                </div>
+                    <div className="table-responsive">
+                      <table className="rms-table">
+                        <thead>
+                          <tr>
+                            <th>RMS No</th>
+                            <th>Category</th>
+                            <th>Subject</th>
+                            <th>Logged Date</th>
+                            <th>Status</th>
+                            <th>Dealing Official</th>
+                            <th>Rating</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {historyList.map(item => (
+                            <tr key={item.refNo}>
+                              <td><strong>{item.refNo}</strong></td>
+                              <td>{item.categoryPath}</td>
+                              <td>{item.subject}</td>
+                              <td>{item.loggedDate}</td>
+                              <td>
+                                <span className={`status-badge ${item.status === 'Resolved' ? 'status-resolved' : 'status-pending'}`}>
+                                  {item.status}
+                                </span>
+                              </td>
+                              <td>{item.official}</td>
+                              <td>{item.rating}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+
+                    <div className="history-footer">
+                      <button className="btn-lpu btn-lpu-primary" onClick={() => setActiveTab("log")}>
+                        ← Back to Log Request
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  /* ── Pre-Filing 3-Screen Flow ───────────────────────── */
+                  <div>
+                    {step === 1 && (
+                      <div className="screen-view active">
+                        {/* Category Type Modal/Selector */}
+                        <div className="category-type-banner">
+                          <div className="category-type-title">Select Category Type:</div>
+                          <div className="category-type-options">
+                            <label className="radio-label">
+                              <input 
+                                type="radio" 
+                                name="catType" 
+                                value="Academic and Administrative Issues" 
+                                checked={categoryType === "Academic and Administrative Issues"}
+                                onChange={(e) => setCategoryType(e.target.value)}
+                              />
+                              <span>Academic and Administrative Issues</span>
+                            </label>
+                            <label className="radio-label">
+                              <input 
+                                type="radio" 
+                                name="catType" 
+                                value="Maintenance / Electrical Complaints" 
+                                checked={categoryType === "Maintenance / Electrical Complaints"}
+                                onChange={(e) => setCategoryType(e.target.value)}
+                              />
+                              <span>Maintenance / Electrical Complaints</span>
+                            </label>
+                          </div>
+                        </div>
+
+                        {/* Disclaimer Box */}
+                        <div className="disclaimer-container">
+                          <div className="disclaimer-row">
+                            <span className="disc-icon">✓</span>
+                            <span>I have not misused or abused the RMS facility in any past submissions.</span>
+                          </div>
+                          <div className="disclaimer-row">
+                            <span className="disc-icon">✓</span>
+                            <span>I am responsible for the accuracy of the information provided herein.</span>
+                          </div>
+                          <div className="disclaimer-row">
+                            <span className="disc-icon">✓</span>
+                            <span>I understand that defamatory words, false statements, or baseless allegations will invite disciplinary action.</span>
+                          </div>
+                          <div className="disclaimer-row">
+                            <span className="disc-icon">✓</span>
+                            <span>I have read the relevant policy / UMS Notification before submitting and am unable to find the answer.</span>
+                          </div>
+                        </div>
+
+                        {/* AI Assistance Banner */}
+                        <div className="ai-assist-banner">
+                          <div className="ai-assist-icon">⚡</div>
+                          <div className="ai-assist-text">
+                            <strong>Smart AI Pre-Filing:</strong> Describe your issue below. UniAssist AI checks official university guidelines to resolve it immediately. If unresolved, your ticket is auto-categorized with zero manual routing delays.
+                          </div>
+                        </div>
+
+                        {/* Input Form */}
+                        <form onSubmit={handleCheckWithAI}>
+                          <div className="form-row message-type-row">
+                            <label className="row-label">Message Type: <span className="required">*</span></label>
+                            <div className="radio-group">
+                              {(taxonomy?.message_types || ["Grievance", "Assistance", "Enquiry", "Feedback", "Positive Feedback"]).map(t => (
+                                <label key={t} className="radio-option">
+                                  <input 
+                                    type="radio" 
+                                    name="msgType" 
+                                    value={t} 
+                                    checked={messageType === t}
+                                    onChange={(e) => setMessageType(e.target.value)}
+                                  />
+                                  <span>{t}</span>
+                                </label>
+                              ))}
+                            </div>
+                          </div>
+
+                          <div className="form-row">
+                            <label className="row-label" htmlFor="s1SubjectInput">
+                              Subject / Problem Heading: <span className="required">*</span>
+                            </label>
+                            <input 
+                              type="text" 
+                              id="s1SubjectInput" 
+                              className="form-control" 
+                              placeholder="E.g., Duty leave not updated after attending LPU Fest event"
+                              value={subject}
+                              onChange={(e) => setSubject(e.target.value)}
+                              maxLength={200}
+                              required 
+                            />
+                            <div className="char-countdown">{subject.length}/200 characters</div>
+                          </div>
+
+                          <div className="form-row">
+                            <label className="row-label" htmlFor="s1DescInput">
+                              Description: <span className="required">*</span>
+                            </label>
+                            <textarea 
+                              id="s1DescInput" 
+                              className="form-control textarea-control" 
+                              rows="5"
+                              placeholder="Describe your issue in detail (mention relevant dates, course codes, event details, or blocks)..."
+                              value={description}
+                              onChange={(e) => setDescription(e.target.value)}
+                              maxLength={500}
+                              required
+                            />
+                            <div className="char-countdown">{500 - description.length} character(s) left</div>
+                          </div>
+
+                          <div className="form-actions-center">
+                            <button type="submit" className="btn-lpu btn-lpu-primary" disabled={loading}>
+                              {loading ? (
+                                <span className="spinner-inline">
+                                  <span className="spinner-dot"></span> Analyzing university policies...
+                                </span>
+                              ) : (
+                                <span>Check with AI &amp; Proceed →</span>
+                              )}
+                            </button>
+                          </div>
+                        </form>
+                      </div>
+                    )}
+
+                    {step === 2 && (
+                      <div className="screen-view active">
+                        <div className="step-nav-bar">
+                          <button className="btn-step-back" onClick={() => setStep(1)}>← Edit Query</button>
+                          <div className="step-pill">Step 2 of 3: AI Instant Resolution</div>
+                        </div>
+
+                        {/* AI Answer Box */}
+                        <div className="ai-answer-card">
+                          <div className="answer-card-header">
+                            <div className="brand-insignia">
+                              <span className="insignia-icon">🏛️</span>
+                              <div>
+                                <div className="insignia-title">UniAssist AI Resolution</div>
+                                <div className="insignia-sub">Official LPU Relationship Management Support</div>
+                              </div>
+                            </div>
+                            <div className={`badge-confidence conf-${(aiResult?.confidence || "medium").toLowerCase()}`}>
+                              ● {aiResult?.confidence === "high" ? "High Confidence" : aiResult?.confidence === "low" ? "Low Confidence" : "Medium Confidence"}
+                            </div>
+                          </div>
+
+                          <div className="answer-card-body">
+                            <div className="answer-query-recap">
+                              <strong>Your Query:</strong> {subject}
+                            </div>
+                            <div className="answer-text-content">
+                              {aiResult?.answer || "No response received."}
+                            </div>
+                          </div>
+
+                          <div className="answer-card-footer">
+                            <span>Verified against Lovely Professional University policies &amp; academic rules.</span>
+                          </div>
+                        </div>
+
+                        {/* Resolution Gate */}
+                        <div className="resolution-gate-card">
+                          <h3 className="gate-title">Did this answer resolve your issue?</h3>
+                          <p className="gate-desc">If this answers your query, marking it resolved prevents unnecessary ticket creation and saves administrative processing time.</p>
+                          
+                          <div className="gate-actions">
+                            <button className="btn-gate btn-gate-resolved" onClick={handleMarkResolved}>
+                              <span className="gate-btn-icon">✅</span>
+                              <span>Yes, My Issue is Resolved</span>
+                            </button>
+                            <button className="btn-gate btn-gate-unresolved" onClick={() => setStep(3)}>
+                              <span className="gate-btn-icon">📝</span>
+                              <span>No, Proceed to File Official RMS →</span>
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    )}
+
+                    {step === "resolved" && (
+                      <div className="screen-view active">
+                        <div style={{ textAlign: "center", padding: "40px 20px" }}>
+                          <div style={{ fontSize: "52px", marginBottom: "16px" }}>🎉</div>
+                          <h2 style={{ fontSize: "22px", fontWeight: "700", color: "#166534", marginBottom: "8px" }}>Issue Marked as Resolved!</h2>
+                          <p style={{ color: "#15803d", fontSize: "14px", maxWidth: "560px", margin: "0 auto 24px", lineHeight: "1.6" }}>
+                            Thank you for verifying with UniAssist AI. No ticket was created, resolving your query instantly while eliminating administrative overhead.
+                          </p>
+                          <button className="btn-lpu btn-lpu-primary" onClick={handleResetFlow}>
+                            Log Another Query
+                          </button>
+                        </div>
+                      </div>
+                    )}
+
+                    {step === 3 && (
+                      <div className="screen-view active">
+                        <div className="step-nav-bar">
+                          <button className="btn-step-back" onClick={() => setStep(2)}>← View AI Answer</button>
+                          <div className="step-pill">Step 3 of 3: Official RMS Submission</div>
+                        </div>
+
+                        <div className="prefill-notice">
+                          <div className="prefill-icon">✨</div>
+                          <div className="prefill-text">
+                            <strong>Form Auto-Filled by AI:</strong> We mapped your query to the correct department and dealing official. Please verify the fields below, enter your contact number, and save.
+                          </div>
+                        </div>
+
+                        <form onSubmit={handleSubmitRMS}>
+                          {/* Message Type */}
+                          <div className="form-row message-type-row">
+                            <label className="row-label">Message Type: <span className="required">*</span></label>
+                            <div className="radio-group">
+                              {(taxonomy?.message_types || ["Grievance", "Assistance", "Enquiry", "Feedback", "Positive Feedback"]).map(t => (
+                                <label key={t} className="radio-option">
+                                  <input 
+                                    type="radio" 
+                                    name="s3MsgType" 
+                                    value={t} 
+                                    checked={messageType === t}
+                                    onChange={(e) => setMessageType(e.target.value)}
+                                  />
+                                  <span>{t}</span>
+                                </label>
+                              ))}
+                            </div>
+                          </div>
+
+                          {/* Search By Category + Master Category */}
+                          <div className="form-grid-2" style={{ position: "relative" }}>
+                            <div className="form-group" style={{ position: "relative" }}>
+                              <label className="field-label" htmlFor="s3Search">Search By Category:</label>
+                              <input 
+                                type="text" 
+                                id="s3Search" 
+                                className="form-control" 
+                                placeholder="E.g. Type category Results, Attendance, Fee..."
+                                value={searchQuery}
+                                onChange={(e) => setSearchQuery(e.target.value)}
+                              />
+
+                              {/* Search Autocomplete Dropdown */}
+                              {isSearchOpen && searchResults.length > 0 && (
+                                <div style={{
+                                  position: "absolute", top: "100%", left: 0, right: 0,
+                                  background: "#fff", border: "1px solid #d1d9e2", borderRadius: "4px",
+                                  boxShadow: "0 4px 14px rgba(0,0,0,0.1)", zIndex: 100, marginTop: "4px",
+                                  maxHeight: "220px", overflowY: "auto"
+                                }}>
+                                  {searchResults.map((item, idx) => (
+                                    <div 
+                                      key={idx}
+                                      onClick={() => selectSearchResult(item)}
+                                      style={{
+                                        padding: "8px 12px", borderBottom: "1px solid #f1f5f9", cursor: "pointer",
+                                        fontSize: "12.5px"
+                                      }}
+                                      onMouseEnter={(e) => e.currentTarget.style.backgroundColor = "#fff9f5"}
+                                      onMouseLeave={(e) => e.currentTarget.style.backgroundColor = "#fff"}
+                                    >
+                                      <strong>{item.masterCategory}</strong> &gt; {item.category} {item.subCategory && `(${item.subCategory})`}
+                                    </div>
+                                  ))}
+                                </div>
+                              )}
+                            </div>
+
+                            <div className="form-group">
+                              <label className="field-label" htmlFor="masterCatSelect">
+                                Master Category: <span className="required">*</span>
+                                <span className="ai-tag">AI Suggested</span>
+                              </label>
+                              <select 
+                                id="masterCatSelect" 
+                                className="form-control select-control ai-highlighted"
+                                value={masterCategory}
+                                onChange={(e) => {
+                                  setMasterCategory(e.target.value);
+                                  setCategory("");
+                                  setSubCategory("");
+                                }}
+                                required
+                              >
+                                <option value="">Select Master Category</option>
+                                {availableMasterCategories.map(mc => (
+                                  <option key={mc.name} value={mc.name}>{mc.name}</option>
+                                ))}
+                              </select>
+                            </div>
+                          </div>
+
+                          {/* Category + Sub Category */}
+                          <div className="form-grid-2">
+                            <div className="form-group">
+                              <label className="field-label" htmlFor="catSelect">
+                                Category: <span className="required">*</span>
+                                <span className="ai-tag">AI Suggested</span>
+                              </label>
+                              <select 
+                                id="catSelect" 
+                                className="form-control select-control ai-highlighted"
+                                value={category}
+                                onChange={(e) => {
+                                  setCategory(e.target.value);
+                                  setSubCategory("");
+                                }}
+                                required
+                              >
+                                <option value="">Select Category</option>
+                                {availableCategories.map(c => (
+                                  <option key={c.name} value={c.name}>{c.name}</option>
+                                ))}
+                              </select>
+                            </div>
+
+                            <div className="form-group">
+                              <label className="field-label" htmlFor="subCatSelect">
+                                Sub Category: <span className="required">*</span>
+                                <span className="ai-tag">AI Suggested</span>
+                              </label>
+                              <select 
+                                id="subCatSelect" 
+                                className="form-control select-control ai-highlighted"
+                                value={subCategory}
+                                onChange={(e) => setSubCategory(e.target.value)}
+                                required
+                              >
+                                <option value="">Select Sub Category</option>
+                                {availableSubCategories.map(s => (
+                                  <option key={s} value={s}>{s}</option>
+                                ))}
+                              </select>
+                            </div>
+                          </div>
+
+                          {/* Dealing Official Display Strip */}
+                          <div className="official-assignment-bar">
+                            <div className="official-info">
+                              <span className="official-label">Concerned Dealing Official:</span>
+                              <span className="official-name">{dealingOfficial || "—"}</span>
+                            </div>
+                            <div className="official-tag">Auto-Assigned</div>
+                          </div>
+
+                          {/* Contact Number */}
+                          <div className="form-row">
+                            <label className="row-label" htmlFor="s3Contact">
+                              Contact No: <span className="required">*</span>
+                            </label>
+                            <input 
+                              type="tel" 
+                              id="s3Contact" 
+                              className="form-control" 
+                              placeholder="Enter 10-digit mobile number"
+                              value={contactNo}
+                              onChange={(e) => setContactNo(e.target.value)}
+                              maxLength={10}
+                              pattern="[0-9]{10}"
+                              required
+                            />
+                          </div>
+
+                          {/* Subject */}
+                          <div className="form-row">
+                            <label className="row-label" htmlFor="s3Subj">
+                              Subject: <span className="required">*</span>
+                            </label>
+                            <input 
+                              type="text" 
+                              id="s3Subj" 
+                              className="form-control ai-highlighted" 
+                              value={subject}
+                              onChange={(e) => setSubject(e.target.value)}
+                              maxLength={200}
+                              required
+                            />
+                          </div>
+
+                          {/* Description */}
+                          <div className="form-row">
+                            <label className="row-label" htmlFor="s3Desc">
+                              Description: <span className="required">*</span>
+                            </label>
+                            <textarea 
+                              id="s3Desc" 
+                              className="form-control textarea-control ai-highlighted" 
+                              rows="5"
+                              value={description}
+                              onChange={(e) => setDescription(e.target.value)}
+                              maxLength={500}
+                              required
+                            />
+                            <div className="char-countdown">{500 - description.length} character(s) left</div>
+                          </div>
+
+                          {/* Supporting Doc */}
+                          <div className="form-row doc-upload-section">
+                            <label className="row-label">Supporting Document (If any):</label>
+                            <div className="doc-upload-control">
+                              <input type="file" className="file-input" accept=".doc,.zip,.pdf,.jpg,.jpeg,.png" />
+                            </div>
+                            <p className="doc-guideline-note">
+                              For effective communication, a provision to submit the request along with supporting documents has been laid down. *Not mandatory. (Max File size : 1 MB) Upload only doc,zip,pdf or jpg file
+                            </p>
+                          </div>
+
+                          {/* Buttons */}
+                          <div className="form-actions-buttons">
+                            <button type="submit" className="btn-lpu btn-lpu-orange">Save</button>
+                            <button 
+                              type="button" 
+                              className="btn-lpu btn-lpu-orange" 
+                              onClick={() => { setContactNo(""); }}
+                            >
+                              Reset
+                            </button>
+                          </div>
+                        </form>
+                      </div>
+                    )}
+
+                    {step === 4 && confirmedTicket && (
+                      <div className="screen-view active">
+                        <div className="confirmation-card">
+                          <div className="conf-icon-circle">✓</div>
+                          <h2 className="conf-title">Request Submitted Successfully</h2>
+                          <p className="conf-subtitle">Your RMS has been logged and assigned directly to the concerned department.</p>
+
+                          <div className="ticket-summary-box">
+                            <div className="summary-item">
+                              <span className="summary-label">RMS Reference No:</span>
+                              <span className="summary-value">{confirmedTicket.refNo}</span>
+                            </div>
+                            <div className="summary-item">
+                              <span className="summary-label">Master Category:</span>
+                              <span className="summary-value">{confirmedTicket.masterCategory}</span>
+                            </div>
+                            <div className="summary-item">
+                              <span className="summary-label">Category / Sub Category:</span>
+                              <span className="summary-value">{confirmedTicket.categoryPathShort}</span>
+                            </div>
+                            <div className="summary-item">
+                              <span className="summary-label">Assigned Dealing Official:</span>
+                              <span className="summary-value">{confirmedTicket.official}</span>
+                            </div>
+                            <div className="summary-item">
+                              <span className="summary-label">Expected Resolution Timeline:</span>
+                              <span className="summary-value">3 to 5 Working Days</span>
+                            </div>
+                          </div>
+
+                          <div className="conf-actions">
+                            <button className="btn-lpu btn-lpu-primary" onClick={handleResetFlow}>
+                              Log Another Request
+                            </button>
+                            <button className="btn-lpu btn-lpu-secondary" onClick={() => setActiveTab("history")}>
+                              View RMS History
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
+
               </div>
             </div>
+          </main>
 
-            <!-- Hinglish / Multi-lingual callout -->
-            <div class="hinglish-pill">
-              <span class="pill-dot"></span>
-              Supports natural queries & Hinglish: <em>"attendance short hai kya karun"</em>, <em>"fees last date kab hai"</em>
-            </div>
-          </div>
-        </div>
-
-        <!-- Chat messages container -->
-        <div class="messages-container" id="messagesContainer"></div>
-      </div>
-
-      <!-- Bottom query input bar -->
-      <div class="input-panel">
-        <div class="input-panel-wrapper">
-          <!-- Suggestion pills row -->
-          <div class="quick-suggestion-bar" id="quickSuggestionBar">
-            <button class="suggest-chip" data-prompt="attendence short hai kya kru">
-              ⚡ "attendence short hai kya kru"
-            </button>
-            <button class="suggest-chip" data-prompt="How do I get a Bonafide Certificate?">
-              📜 Bonafide Certificate
-            </button>
-            <button class="suggest-chip" data-prompt="What are the rules for merit scholarship renewal?">
-              🏆 Scholarship Renewal
-            </button>
+          {/* Toast Notification */}
+          <div className={`portal-toast ${toast.show ? "show" : ""}`}>
+            {toast.message}
           </div>
 
-          <!-- Main Textarea Container -->
-          <div class="input-box-container">
-            <textarea
-              id="queryInput"
-              class="query-textarea"
-              placeholder="Ask any university query in English or Hinglish... (Shift + Enter for new line)"
-              rows="1"
-              maxlength="2000"
-              autocomplete="off"
-            ></textarea>
+        </div>
+      );
+    }
 
-            <button class="send-action-btn" id="sendBtn" aria-label="Send query" disabled>
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-                <line x1="22" y1="2" x2="11" y2="13"></line>
-                <polygon points="22 2 15 22 11 13 2 9 22 2"></polygon>
-              </svg>
-            </button>
-          </div>
-
-          <!-- Disclaimers footer -->
-          <div class="input-footer-meta">
-            <span class="meta-item">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
-              </svg>
-              Verified against Official Documents
-            </span>
-            <span class="meta-separator">•</span>
-            <span class="meta-item">Unresolved or student-account queries escalate to RMS</span>
-          </div>
-        </div>
-      </div>
-    </main>
-  </div>
-
-  <!-- ── Modal: Student Profile ───────────────────────────────────────── -->
-  <div class="modal-overlay" id="profileModal">
-    <div class="modal-card">
-      <div class="modal-header">
-        <div class="modal-title-group">
-          <h3>Student Profile Configuration</h3>
-          <p>Customize your identity to simulate personalized student support.</p>
-        </div>
-        <button class="modal-close-btn" id="closeProfileModal">&times;</button>
-      </div>
-      <form id="profileForm" class="modal-form">
-        <div class="form-group">
-          <label for="studentNameInput">Full Name</label>
-          <input type="text" id="studentNameInput" required placeholder="e.g. Ravi Dahiya" />
-        </div>
-        <div class="form-group">
-          <label for="studentIdInput">Registration / Student ID</label>
-          <input type="text" id="studentIdInput" required placeholder="e.g. 22BCS1014" />
-        </div>
-        <div class="form-row">
-          <div class="form-group">
-            <label for="studentDeptInput">Department / School</label>
-            <input type="text" id="studentDeptInput" placeholder="e.g. Computer Science" value="School of Computer Science" />
-          </div>
-          <div class="form-group">
-            <label for="studentSemInput">Current Semester</label>
-            <input type="text" id="studentSemInput" placeholder="e.g. Semester 5" value="Semester 5" />
-          </div>
-        </div>
-        <div class="modal-actions">
-          <button type="button" class="btn-secondary" id="cancelProfileBtn">Cancel</button>
-          <button type="submit" class="btn-primary">Save Profile</button>
-        </div>
-      </form>
-    </div>
-  </div>
-
-  <!-- ── Modal: Knowledge Base Health Stats ───────────────────────────── -->
-  <div class="modal-overlay" id="statsModal">
-    <div class="modal-card stats-modal-card">
-      <div class="modal-header">
-        <div class="modal-title-group">
-          <h3>Knowledge Base & Vector Store Status</h3>
-          <p>Active ingestion statistics powering the hybrid RAG retrieval engine.</p>
-        </div>
-        <button class="modal-close-btn" id="closeStatsModal">&times;</button>
-      </div>
-      <div class="stats-modal-body" id="statsModalBody">
-        <div class="stats-grid">
-          <div class="stat-box">
-            <div class="stat-number" id="modalChunkCount">—</div>
-            <div class="stat-label">Vector Chunks</div>
-          </div>
-          <div class="stat-box">
-            <div class="stat-number" id="modalDocCount">—</div>
-            <div class="stat-label">Indexed Documents</div>
-          </div>
-          <div class="stat-box">
-            <div class="stat-number" id="modalStatusBadge">ONLINE</div>
-            <div class="stat-label">RAG Engine</div>
-          </div>
-        </div>
-
-        <div class="stats-detail-section">
-          <h4>Configured Categories</h4>
-          <div class="categories-tag-list" id="modalCategoriesList">
-            <span class="cat-tag">academic</span>
-            <span class="cat-tag">examination</span>
-            <span class="cat-tag">fees</span>
-            <span class="cat-tag">hostel</span>
-            <span class="cat-tag">scholarships</span>
-            <span class="cat-tag">general</span>
-          </div>
-        </div>
-
-        <div class="rag-pipeline-info">
-          <h4>Retrieval Architecture</h4>
-          <div class="pipeline-flow">
-            <span class="step-badge">Hinglish Preprocessor</span> →
-            <span class="step-badge">BM25 + Semantic</span> →
-            <span class="step-badge">RRF Merge</span> →
-            <span class="step-badge">Cross-Encoder Reranker</span> →
-            <span class="step-badge">Gemini Flash</span>
-          </div>
-        </div>
-      </div>
-      <div class="modal-actions">
-        <button type="button" class="btn-primary" id="refreshStatsBtn">Refresh Stats</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- ── Modal: RMS Escalation Guide ──────────────────────────────────── -->
-  <div class="modal-overlay" id="rmsGuideModal">
-    <div class="modal-card">
-      <div class="modal-header">
-        <div class="modal-title-group">
-          <h3>University RMS Escalation Protocol</h3>
-          <p>How the AI coordinates with the Request Management System.</p>
-        </div>
-        <button class="modal-close-btn" id="closeRmsModal">&times;</button>
-      </div>
-      <div class="rms-guide-content">
-        <div class="guide-step">
-          <div class="step-num">1</div>
-          <div class="step-body">
-            <h4>Level 1: AI Instant Policy Retrieval</h4>
-            <p>Answers standard queries from official university policy documents with mandatory citations.</p>
-          </div>
-        </div>
-        <div class="guide-step">
-          <div class="step-num">2</div>
-          <div class="step-body">
-            <h4>Level 2: Soft Advisory for Ambiguous Queries</h4>
-            <p>If queries have medium confidence, the AI provides the closest excerpt but asks you to verify with the department.</p>
-          </div>
-        </div>
-        <div class="guide-step">
-          <div class="step-num">3</div>
-          <div class="step-body">
-            <h4>Level 3: Human / RMS Escalation</h4>
-            <p>For account-specific complaints (scholarship not credited, fee dispute, grade discrepancy), the system directs you directly to the appropriate RMS faculty desk.</p>
-          </div>
-        </div>
-      </div>
-      <div class="modal-actions">
-        <button type="button" class="btn-primary" id="ackRmsBtn">Got It</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- Toast Notification Container -->
-  <div class="toast-container" id="toastContainer"></div>
-
-  <script src="/static/app.js"></script>
+    // Render React Root
+    const root = ReactDOM.createRoot(document.getElementById("root"));
+    root.render(<App />);
+  </script>
 </body>
 </html>

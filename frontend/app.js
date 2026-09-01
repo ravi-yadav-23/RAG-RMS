@@ -1,675 +1,490 @@
 /**
- * UniAssist AI — Official University Student Support Chat UI
- * Enterprise-grade client layer for RAG retrieval, citations, and RMS escalation.
+ * ============================================================================
+ * Relationship Management System (RMS) — Pre-Filing Assistant Logic
+ * ============================================================================
  */
 
-const API_BASE = ''; // Same origin relative to FastAPI backend
+// ── Application State ────────────────────────────────────────────────────────
+let taxonomyData = null;
+let currentAiResult = null;
+let simulatedHistory = [
+  {
+    refNo: "LPU-RMS-78241901",
+    categoryPath: "Academics > Examination > Results - Theory/ETP Exams",
+    subject: "Clarification regarding ETP marks discrepancy in MTH166",
+    loggedDate: "2026-08-14",
+    status: "Resolved",
+    official: "Khushbu Sharma (30538)",
+    rating: "⭐⭐⭐⭐⭐"
+  },
+  {
+    refNo: "LPU-RMS-78210342",
+    categoryPath: "Fee and Accounts > Fee Accounts > Tuition/Hostel Fee not updated",
+    subject: "Odd Semester Hostel Fee receipt generation",
+    loggedDate: "2026-07-28",
+    status: "Resolved",
+    official: "Khushbu Sharma (30538)",
+    rating: "⭐⭐⭐⭐"
+  }
+];
 
-// ── State ───────────────────────────────────────────────────────────────────
-let studentProfile = loadStudentProfile();
-let sessionId = generateSessionId();
-let isLoading = false;
-let activeCategory = 'all';
-let currentDbStats = null;
-
-// ── DOM References ──────────────────────────────────────────────────────────
-const chatViewport        = document.getElementById('chatViewport');
-const messagesContainer   = document.getElementById('messagesContainer');
-const welcomeContainer    = document.getElementById('welcomeContainer');
-const queryInput          = document.getElementById('queryInput');
-const sendBtn             = document.getElementById('sendBtn');
-const newChatBtn          = document.getElementById('newChatBtn');
-const statusDot           = document.getElementById('statusDot');
-const statusText          = document.getElementById('statusText');
-const statusCard          = document.getElementById('statusCard');
-const hamburger           = document.getElementById('hamburger');
-const sidebar             = document.getElementById('sidebar');
-const activeCategoryBadge = document.getElementById('activeCategoryBadge');
-const heroStudentName     = document.getElementById('heroStudentName');
-
-// Modals
-const profileModal        = document.getElementById('profileModal');
-const editProfileBtn      = document.getElementById('editProfileBtn');
-const studentCard         = document.getElementById('studentCard');
-const closeProfileModal   = document.getElementById('closeProfileModal');
-const cancelProfileBtn    = document.getElementById('cancelProfileBtn');
-const profileForm         = document.getElementById('profileForm');
-
-const statsModal          = document.getElementById('statsModal');
-const kbStatsBtn          = document.getElementById('kbStatsBtn');
-const closeStatsModal     = document.getElementById('closeStatsModal');
-const refreshStatsBtn     = document.getElementById('refreshStatsBtn');
-
-const rmsGuideModal       = document.getElementById('rmsGuideModal');
-const rmsHelpBtn          = document.getElementById('rmsHelpBtn');
-const closeRmsModal       = document.getElementById('closeRmsModal');
-const ackRmsBtn           = document.getElementById('ackRmsBtn');
-
-const toastContainer      = document.getElementById('toastContainer');
-
-// ── Server Warm-up (Render free tier cold-start prevention) ────────────────
-async function warmupServer() {
-  // Silently ping /api/health so Render wakes the container before the
-  // student types their first message. Swallows all errors (fire-and-forget).
-  try {
-    await fetch(`${API_BASE}/api/health`, { method: 'GET', signal: AbortSignal.timeout(30000) });
-  } catch (_) { /* ignore — server may still be waking */ }
-}
-
-// ── Lifecycle Initialization ────────────────────────────────────────────────
-document.addEventListener('DOMContentLoaded', () => {
-  renderStudentProfile();
-  warmupServer();          // kick off silent warm-up immediately
-  initTextareaAutoResize();
-
-  // Sidebar Category Filter Buttons
-  document.querySelectorAll('.cat-pill').forEach(btn => {
-    btn.addEventListener('click', () => {
-      document.querySelectorAll('.cat-pill').forEach(b => b.classList.remove('active'));
-      btn.classList.add('active');
-      activeCategory = btn.dataset.category;
-      activeCategoryBadge.textContent = btn.textContent + (activeCategory === 'all' ? ' Categories' : ' Policy');
-      filterTopicChips();
-    });
-  });
-
-  // Topic chips (Sidebar)
-  document.querySelectorAll('.topic-chip').forEach(btn => {
-    btn.addEventListener('click', () => {
-      sendMessage(btn.dataset.prompt);
-      if (window.innerWidth <= 860) sidebar.classList.remove('open');
-    });
-  });
-
-  // Starter Cards (Welcome screen)
-  document.querySelectorAll('.starter-card').forEach(card => {
-    card.addEventListener('click', () => {
-      sendMessage(card.dataset.prompt);
-    });
-  });
-
-  // Suggestion Pills
-  document.querySelectorAll('.suggest-chip').forEach(chip => {
-    chip.addEventListener('click', () => {
-      sendMessage(chip.dataset.prompt);
-    });
-  });
-
-  // Send Actions
-  sendBtn.addEventListener('click', () => {
-    const text = queryInput.value.trim();
-    if (text) sendMessage(text);
-  });
-
-  queryInput.addEventListener('keydown', e => {
-    if (e.key === 'Enter' && !e.shiftKey) {
-      e.preventDefault();
-      const text = queryInput.value.trim();
-      if (text && !isLoading) sendMessage(text);
-    }
-  });
-
-  queryInput.addEventListener('input', () => {
-    sendBtn.disabled = !queryInput.value.trim() || isLoading;
-  });
-
-  // New Conversation Button
-  newChatBtn.addEventListener('click', resetConversation);
-
-  // Mobile Drawer Toggle
-  hamburger.addEventListener('click', () => sidebar.classList.toggle('open'));
-  document.addEventListener('click', e => {
-    if (sidebar.classList.contains('open') &&
-        !sidebar.contains(e.target) &&
-        !hamburger.contains(e.target)) {
-      sidebar.classList.remove('open');
-    }
-  });
-
-  // Profile Modal Triggers
-  studentCard.addEventListener('click', openProfileDialog);
-  editProfileBtn.addEventListener('click', e => {
-    e.stopPropagation();
-    openProfileDialog();
-  });
-  closeProfileModal.addEventListener('click', closeProfileDialog);
-  cancelProfileBtn.addEventListener('click', closeProfileDialog);
-  profileForm.addEventListener('submit', handleProfileSave);
-
-  // Stats Modal Triggers
-  statusCard.addEventListener('click', openStatsDialog);
-  kbStatsBtn.addEventListener('click', openStatsDialog);
-  closeStatsModal.addEventListener('click', closeStatsDialog);
-  refreshStatsBtn.addEventListener('click', () => {
-    checkSystemHealth();
-    showToast('Knowledge Base metrics updated');
-  });
-
-  // RMS Guide Modal Triggers
-  rmsHelpBtn.addEventListener('click', () => rmsGuideModal.classList.add('open'));
-  closeRmsModal.addEventListener('click', () => rmsGuideModal.classList.remove('open'));
-  ackRmsBtn.addEventListener('click', () => rmsGuideModal.classList.remove('open'));
-
-  // Close modals on escape key or backdrop click
-  window.addEventListener('keydown', e => {
-    if (e.key === 'Escape') {
-      profileModal.classList.remove('open');
-      statsModal.classList.remove('open');
-      rmsGuideModal.classList.remove('open');
-    }
-  });
-
-  [profileModal, statsModal, rmsGuideModal].forEach(modal => {
-    modal.addEventListener('click', e => {
-      if (e.target === modal) modal.classList.remove('open');
-    });
-  });
+// ── Initialization on Page Load ─────────────────────────────────────────────
+document.addEventListener("DOMContentLoaded", async () => {
+  setupCharacterCounters();
+  await loadTaxonomy();
+  renderHistoryTable();
 });
 
-// ── Student Profile Management ──────────────────────────────────────────────
-function loadStudentProfile() {
-  const saved = localStorage.getItem('uniassist_student_profile');
-  if (saved) {
-    try { return JSON.parse(saved); } catch (_) {}
+// ── Fetch Categories Taxonomy ───────────────────────────────────────────────
+async function loadTaxonomy() {
+  try {
+    const res = await fetch("/api/rms/taxonomy");
+    if (!res.ok) throw new Error("Failed to load category taxonomy");
+    taxonomyData = await res.json();
+    populateMessageTypes();
+  } catch (error) {
+    console.error("Taxonomy error:", error);
+    showToast("⚠️ Could not load categories. Using fallback list.");
   }
-  return {
-    name: 'Ravi Dahiya',
-    id: '22BCS1014',
-    dept: 'School of Computer Science',
-    sem: 'Semester 5'
-  };
 }
 
-function renderStudentProfile() {
-  const nameEl = document.getElementById('studentNameDisplay');
-  const idEl   = document.getElementById('studentIdDisplay');
-  const avEl   = document.getElementById('studentAvatar');
+// ── Populate Message Type Radios ────────────────────────────────────────────
+function populateMessageTypes() {
+  const types = taxonomyData?.message_types || ["Grievance", "Assistance", "Enquiry", "Feedback", "Positive Feedback"];
+  
+  const s1Container = document.getElementById("s1MessageTypes");
+  const s3Container = document.getElementById("s3MessageTypes");
 
-  nameEl.textContent = studentProfile.name;
-  idEl.textContent   = `Reg ID: ${studentProfile.id}`;
+  if (s1Container) {
+    s1Container.innerHTML = types.map((t, idx) => `
+      <label class="radio-option">
+        <input type="radio" name="s1MsgType" value="${t}" ${idx === 0 ? "checked" : ""} />
+        <span>${t}</span>
+      </label>
+    `).join("");
+  }
 
-  const initials = studentProfile.name.split(' ')
-    .filter(Boolean)
-    .map(p => p[0].toUpperCase())
-    .slice(0, 2)
-    .join('') || 'ST';
-  avEl.textContent = initials;
-
-  const firstName = studentProfile.name.split(' ')[0] || 'Student';
-  heroStudentName.textContent = firstName;
+  if (s3Container) {
+    s3Container.innerHTML = types.map((t, idx) => `
+      <label class="radio-option">
+        <input type="radio" name="s3MsgType" value="${t}" ${idx === 0 ? "checked" : ""} />
+        <span>${t}</span>
+      </label>
+    `).join("");
+  }
 }
 
-function openProfileDialog() {
-  document.getElementById('studentNameInput').value = studentProfile.name;
-  document.getElementById('studentIdInput').value   = studentProfile.id;
-  document.getElementById('studentDeptInput').value = studentProfile.dept || '';
-  document.getElementById('studentSemInput').value  = studentProfile.sem || '';
-  profileModal.classList.add('open');
+// ── Character Counters ──────────────────────────────────────────────────────
+function setupCharacterCounters() {
+  const s1Subj = document.getElementById("s1SubjectInput");
+  const s1Desc = document.getElementById("s1DescInput");
+  const s1SubjCnt = document.getElementById("s1SubjectCount");
+  const s1DescLeft = document.getElementById("s1DescLeft");
+
+  if (s1Subj && s1SubjCnt) {
+    s1Subj.addEventListener("input", () => {
+      s1SubjCnt.textContent = s1Subj.value.length;
+    });
+  }
+
+  if (s1Desc && s1DescLeft) {
+    s1Desc.addEventListener("input", () => {
+      s1DescLeft.textContent = 500 - s1Desc.value.length;
+    });
+  }
 }
 
-function closeProfileDialog() {
-  profileModal.classList.remove('open');
+function updateS3DescCounter() {
+  const s3Desc = document.getElementById("s3Description");
+  const s3DescLeft = document.getElementById("s3DescLeft");
+  if (s3Desc && s3DescLeft) {
+    s3DescLeft.textContent = 500 - s3Desc.value.length;
+  }
 }
 
-function handleProfileSave(e) {
-  e.preventDefault();
-  const name = document.getElementById('studentNameInput').value.trim();
-  const id   = document.getElementById('studentIdInput').value.trim();
-  const dept = document.getElementById('studentDeptInput').value.trim();
-  const sem  = document.getElementById('studentSemInput').value.trim();
+// ── Screen Transitions & Tabs ───────────────────────────────────────────────
+function navigateToScreen(screenNumber) {
+  const screens = ["screen1", "screen2", "screen3", "screen4", "screenHistory"];
+  screens.forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.classList.remove("active");
+  });
 
-  if (!name || !id) {
-    showToast('Name and Registration ID are required', 'error');
+  const target = document.getElementById(`screen${screenNumber}`);
+  if (target) {
+    target.classList.add("active");
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  if (screenNumber === 3) {
+    populateScreen3Form();
+  }
+}
+
+function switchNavTab(tab) {
+  const tabLog = document.getElementById("tabLogRequest");
+  const tabHist = document.getElementById("tabRmsHistory");
+
+  if (tab === "log") {
+    tabLog.classList.add("active");
+    tabHist.classList.remove("active");
+    navigateToScreen(1);
+  } else {
+    tabHist.classList.add("active");
+    tabLog.classList.remove("active");
+    navigateToScreen("History");
+  }
+}
+
+// ── Screen 1: Submit to AI Pre-Check ─────────────────────────────────────────
+async function handleCheckWithAI() {
+  const subject = document.getElementById("s1SubjectInput").value.trim();
+  const description = document.getElementById("s1DescInput").value.trim();
+  const selectedMsgType = document.querySelector('input[name="s1MsgType"]:checked')?.value || "Grievance";
+
+  if (!subject || subject.length < 3) {
+    showToast("Please enter a valid subject (min 3 characters).");
     return;
   }
 
-  studentProfile = { name, id, dept, sem };
-  localStorage.setItem('uniassist_student_profile', JSON.stringify(studentProfile));
-  renderStudentProfile();
-  closeProfileDialog();
-  showToast(`Profile updated for ${name}`);
-}
-
-// ── System Health & DB Statistics ───────────────────────────────────────────
-async function checkSystemHealth() {
-  try {
-    const res = await fetch(`${API_BASE}/api/health`);
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const data = await res.json();
-    currentDbStats = data;
-
-    const chunks = data.db_chunk_count || 0;
-    const docs   = data.db_doc_count || 0;
-
-    statusDot.className = 'status-dot ok';
-    statusText.textContent = `${chunks} Chunks · ${docs} Docs`;
-
-    document.getElementById('modalChunkCount').textContent = chunks;
-    document.getElementById('modalDocCount').textContent = docs;
-    document.getElementById('modalStatusBadge').textContent = 'ONLINE';
-    document.getElementById('modalStatusBadge').style.color = 'var(--emerald)';
-
-    if (data.db_categories && data.db_categories.length > 0) {
-      const list = document.getElementById('modalCategoriesList');
-      list.innerHTML = data.db_categories.map(c => `<span class="cat-tag">${escapeHtml(c)}</span>`).join('');
-    }
-  } catch (err) {
-    statusDot.className = 'status-dot error';
-    statusText.textContent = 'Server Offline';
-    const badge = document.getElementById('modalStatusBadge');
-    if (badge) {
-      badge.textContent = 'OFFLINE';
-      badge.style.color = 'var(--rose)';
-    }
+  if (!description || description.length < 10) {
+    showToast("Please describe your problem in detail (min 10 characters).");
+    return;
   }
-}
 
-function openStatsDialog() {
-  statsModal.classList.add('open');
-  checkSystemHealth();
-}
+  const btn = document.getElementById("btnCheckAI");
+  const btnText = document.getElementById("btnCheckText");
+  const btnSpinner = document.getElementById("btnCheckSpinner");
 
-function closeStatsDialog() {
-  statsModal.classList.remove('open');
-}
-
-// ── Category Filter ─────────────────────────────────────────────────────────
-function filterTopicChips() {
-  const chips = document.querySelectorAll('.topic-chip');
-  chips.forEach(chip => {
-    const cat = chip.dataset.cat;
-    if (activeCategory === 'all' || cat === activeCategory) {
-      chip.style.display = 'flex';
-    } else {
-      chip.style.display = 'none';
-    }
-  });
-}
-
-// ── Query Pipeline Execution ────────────────────────────────────────────────
-async function sendMessage(text) {
-  if (isLoading || !text.trim()) return;
-
-  // Transition UI from Welcome to Conversation
-  welcomeContainer.style.display = 'none';
-
-  // Render User Message Bubble
-  appendUserBubble(text);
-
-  // Clear and resize input
-  queryInput.value = '';
-  queryInput.style.height = 'auto';
-  sendBtn.disabled = true;
-  setLoadingState(true);
-
-  // Render Typing Indicator
-  const typingEl = showTypingIndicator();
+  btn.disabled = true;
+  btnText.style.display = "none";
+  btnSpinner.style.display = "inline-flex";
 
   try {
-    const payload = {
-      session_id: sessionId,
-      message: text.trim()
+    const response = await fetch("/api/rms/preflight", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ subject, description }),
+    });
+
+    if (!response.ok) {
+      throw new Error(`Server returned status ${response.status}`);
+    }
+
+    currentAiResult = await response.json();
+    renderScreen2(subject, currentAiResult);
+    navigateToScreen(2);
+
+  } catch (err) {
+    console.error("AI pre-check failed:", err);
+    showToast("Could not complete AI pre-check. Routing to manual form.");
+    // Fallback directly to form with user's typed text
+    currentAiResult = {
+      answer: "We could not automatically retrieve specific policy documentation for this query. You can proceed with standard RMS logging below.",
+      confidence: "low",
+      category: {
+        category_type: document.querySelector('input[name="screen1CatType"]:checked')?.value || "Academic and Administrative Issues",
+        master_category: "Academics",
+        category: "Academics",
+        sub_category: "Student Attendance",
+        dealing_official: "Khushbu Sharma",
+        official_code: "30538",
+        reasoning: "Standard academic routing"
+      }
     };
-
-    // ── Retry-with-warmup for Render free tier cold starts ──────────────────
-    // On 502/503/504 the server is waking up. Retry up to 3 times with a
-    // 5-second delay, showing a friendly warming-up message in the meantime.
-    const MAX_RETRIES = 3;
-    const RETRY_DELAY_MS = 5000;
-    let res = null;
-
-    for (let attempt = 1; attempt <= MAX_RETRIES; attempt++) {
-      try {
-        res = await fetch(`${API_BASE}/api/chat`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(payload)
-        });
-      } catch (networkErr) {
-        if (attempt === MAX_RETRIES) throw networkErr;
-        showToast(`Server is waking up… retrying (${attempt}/${MAX_RETRIES})`, 'info');
-        await new Promise(r => setTimeout(r, RETRY_DELAY_MS));
-        continue;
-      }
-
-      if (res.status === 502 || res.status === 503 || res.status === 504) {
-        if (attempt === MAX_RETRIES) {
-          throw new Error('Server is currently starting up. Please wait ~30 seconds and try again.');
-        }
-        showToast(`Server is warming up… retrying in ${RETRY_DELAY_MS / 1000}s (${attempt}/${MAX_RETRIES})`, 'info');
-        await new Promise(r => setTimeout(r, RETRY_DELAY_MS));
-        continue;
-      }
-
-      break; // success or non-retryable error
-    }
-
-    if (!res.ok) {
-      if (res.status === 429) {
-        const errData = await res.json().catch(() => ({}));
-        removeTypingIndicator(typingEl);
-        showToast('Daily limit reached (10 questions/24h)', 'error');
-        appendAIBubble({
-          answer: `⏳ **Daily Query Quota Reached (10 Questions / 24 Hours)**\n\nYou have used your allocated 10 questions for this 24-hour period. Your quota will reset automatically tomorrow.\n\nIf you have an urgent or time-sensitive query regarding examinations, fees, or hostel allocation, please submit an official **RMS ticket** or visit the **Division of Student Relationship** block directly.`,
-          confidence: 'low',
-          escalate: true,
-          escalateSoft: false,
-          sources: []
-        });
-        return;
-      }
-      const err = await res.json().catch(() => ({}));
-      throw new Error(err.detail || `Server returned ${res.status}`);
-    }
-
-    const data = await res.json();
-    removeTypingIndicator(typingEl);
-
-    appendAIBubble({
-      answer: data.answer,
-      confidence: data.confidence,
-      escalate: data.escalate,
-      escalateSoft: data.escalate_soft,
-      sources: data.sources || []
-    });
-
-  } catch (err) {
-    removeTypingIndicator(typingEl);
-    appendAIBubble({
-      answer: `**Technical Notice:** ${err.message}.\n\nPlease try again shortly or contact the Division of Student Relationship.`,
-      confidence: 'low',
-      escalate: true,
-      escalateSoft: false,
-      sources: []
-    });
+    navigateToScreen(3);
   } finally {
-    setLoadingState(false);
+    btn.disabled = false;
+    btnText.style.display = "inline";
+    btnSpinner.style.display = "none";
   }
 }
 
-// ── Session Reset ───────────────────────────────────────────────────────────
-async function resetConversation() {
-  if (sessionId) {
-    try {
-      await fetch(`${API_BASE}/api/session/${sessionId}`, { method: 'DELETE' });
-    } catch (_) {}
+// ── Screen 2: Render AI Response ────────────────────────────────────────────
+function renderScreen2(userSubject, aiData) {
+  document.getElementById("s2QueryRecap").textContent = userSubject;
+  document.getElementById("s2AnswerText").textContent = aiData.answer || "No response received.";
+
+  const badge = document.getElementById("s2ConfidenceBadge");
+  const conf = (aiData.confidence || "medium").toLowerCase();
+  
+  if (conf === "high") {
+    badge.className = "badge-confidence conf-high";
+    badge.textContent = "● High Confidence (Official Policy)";
+  } else if (conf === "low") {
+    badge.className = "badge-confidence conf-low";
+    badge.textContent = "● Low Confidence (Department Review Recommended)";
+  } else {
+    badge.className = "badge-confidence conf-medium";
+    badge.textContent = "● Medium Confidence";
   }
 
-  sessionId = generateSessionId();
-  messagesContainer.innerHTML = '';
-  welcomeContainer.style.display = '';
-  queryInput.value = '';
-  queryInput.focus();
-  showToast('Started new conversation');
+  // Extract Sources if present in answer
+  const sourcesBox = document.getElementById("s2SourcesBox");
+  const sourcesList = document.getElementById("s2SourcesList");
+  
+  if (aiData.answer && aiData.answer.includes("**Sources:**")) {
+    const parts = aiData.answer.split("**Sources:**");
+    document.getElementById("s2AnswerText").textContent = parts[0].trim();
+    sourcesList.textContent = parts[1].trim();
+    sourcesBox.style.display = "block";
+  } else {
+    sourcesBox.style.display = "none";
+  }
 }
 
-// ── DOM Message Rendering ───────────────────────────────────────────────────
-function appendUserBubble(text) {
-  const row = document.createElement('div');
-  row.className = 'message-row user';
-
-  const initials = studentProfile.name.split(' ')
-    .filter(Boolean)
-    .map(p => p[0].toUpperCase())
-    .slice(0, 2)
-    .join('') || 'U';
-
-  row.innerHTML = `
-    <div class="message-avatar user">${escapeHtml(initials)}</div>
-    <div class="bubble-wrapper">
-      <div class="message-bubble user">${escapeHtml(text)}</div>
-    </div>
-  `;
-
-  messagesContainer.appendChild(row);
-  scrollToBottom();
-}
-
-function appendAIBubble({ answer, confidence, escalate, escalateSoft, sources }) {
-  const row = document.createElement('div');
-  row.className = 'message-row ai';
-
-  // 1. Parse markdown & extract sources block if embedded in text
-  const cleanAnswerText = stripEmbeddedSources(answer);
-  const parsedMarkdown = renderMarkdown(cleanAnswerText);
-
-  // 2. Confidence badge
-  const conf = confidence || 'high';
-  const confidenceLabels = {
-    high: '🛡️ Verified Policy',
-    medium: '⚠️ Partial Match',
-    low: '🔍 Needs Verification'
-  };
-
-  const confidenceBadge = `
-    <div class="confidence-indicator ${conf}">
-      ${confidenceLabels[conf] || conf}
-    </div>
-  `;
-
-  // 3. Citations Component
-  let citationsHtml = '';
-  if (sources && sources.length > 0) {
-    const citationItems = sources.map(s => `
-      <div class="citation-pill">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-          <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path>
-          <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path>
-        </svg>
-        <span>${escapeHtml(s)}</span>
-      </div>
-    `).join('');
-
-    citationsHtml = `
-      <div class="citations-box">
-        <div class="citations-header">
-          <span>📚 Official University Sources (${sources.length})</span>
-        </div>
-        <div class="citations-list">${citationItems}</div>
+// ── Screen 2: Handle "Issue Resolved" (Deflection) ───────────────────────────
+function handleIssueResolved() {
+  const gateCard = document.querySelector(".resolution-gate-card");
+  if (gateCard) {
+    gateCard.innerHTML = `
+      <div style="background-color:#f0fdf4; border:1px solid #86efac; border-radius:8px; padding:20px; text-align:center;">
+        <div style="font-size:36px; margin-bottom:10px;">🎉</div>
+        <h3 style="color:#166534; font-size:18px; font-weight:700; margin-bottom:6px;">Issue Marked as Resolved!</h3>
+        <p style="color:#15803d; font-size:13.5px; max-width:500px; margin:0 auto 16px;">
+          Thank you! By getting your answer instantly via UniAssist AI, no RMS ticket was created. This saved both your time and university administrative resources.
+        </p>
+        <button class="btn-lpu btn-lpu-primary" onclick="resetEntireFlow()">Log Another Query</button>
       </div>
     `;
   }
+  showToast("Issue successfully resolved without ticket creation.");
+}
 
-  // 4. Soft Advisory vs Hard RMS Escalation Banner
-  let escalationHtml = '';
-  if (escalateSoft) {
-    escalationHtml = `
-      <div class="advisory-card">
-        <span class="advisory-icon">ℹ️</span>
-        <div class="advisory-text">
-          This answer is derived from university policy guidelines. If your case involves special exemptions or a recent semester change, please verify with your department coordinator.
-        </div>
-      </div>
-    `;
-  } else if (escalate) {
-    escalationHtml = `
-      <div class="escalate-banner">
-        <div class="escalate-header">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path>
-            <line x1="12" y1="9" x2="12" y2="13"></line>
-            <line x1="12" y1="17" x2="12.01" y2="17"></line>
-          </svg>
-          <span>RMS Escalation Advised</span>
-        </div>
-        <div class="escalate-desc">
-          Official records for this specific query could not be verified automatically. You can raise a formal ticket under the Request Management System.
-        </div>
-        <div class="escalate-actions">
-          <button class="btn-rms-action" onclick="document.getElementById('rmsGuideModal').classList.add('open')">
-            <span>📋 How to Raise RMS Ticket</span>
-          </button>
-        </div>
-      </div>
-    `;
+// ── Screen 3: Populate Auto-Filled Form ──────────────────────────────────────
+function populateScreen3Form() {
+  if (!taxonomyData) return;
+
+  const s1Subject = document.getElementById("s1SubjectInput")?.value || "";
+  const s1Desc = document.getElementById("s1DescInput")?.value || "";
+  const s1MsgType = document.querySelector('input[name="s1MsgType"]:checked')?.value || "Grievance";
+
+  // Sync Subject & Description
+  const s3Subj = document.getElementById("s3Subject");
+  const s3Desc = document.getElementById("s3Description");
+  if (s3Subj) s3Subj.value = s1Subject;
+  if (s3Desc) s3Desc.value = s1Desc;
+  updateS3DescCounter();
+
+  // Sync Message Type radio
+  const s3Radio = document.querySelector(`input[name="s3MsgType"][value="${s1MsgType}"]`);
+  if (s3Radio) s3Radio.checked = true;
+
+  // Populate Cascading Dropdowns
+  const targetCatType = currentAiResult?.category?.category_type || document.querySelector('input[name="screen1CatType"]:checked')?.value || "Academic and Administrative Issues";
+  const targetMaster = currentAiResult?.category?.master_category || "";
+  const targetCat = currentAiResult?.category?.category || "";
+  const targetSub = currentAiResult?.category?.sub_category || "";
+
+  populateMasterDropdown(targetCatType, targetMaster);
+  populateCategoryDropdown(targetCatType, targetMaster, targetCat);
+  populateSubCategoryDropdown(targetCatType, targetMaster, targetCat, targetSub);
+  updateDealingOfficialDisplay(targetCatType, targetMaster, targetCat);
+}
+
+// ── Cascading Dropdown Handlers ─────────────────────────────────────────────
+function populateMasterDropdown(catTypeName, selectedMaster = "") {
+  const masterSelect = document.getElementById("s3MasterCategory");
+  if (!masterSelect || !taxonomyData) return;
+
+  const ct = taxonomyData.category_types?.find(c => c.name === catTypeName);
+  const masters = ct?.master_categories || [];
+
+  masterSelect.innerHTML = `<option value="">Select Master Category</option>` +
+    masters.map(m => `<option value="${m.name}" ${m.name.toLowerCase() === selectedMaster.toLowerCase() ? "selected" : ""}>${m.name}</option>`).join("");
+}
+
+function onMasterCategorySelect() {
+  const catTypeName = document.querySelector('input[name="screen1CatType"]:checked')?.value || "Academic and Administrative Issues";
+  const masterName = document.getElementById("s3MasterCategory")?.value || "";
+  populateCategoryDropdown(catTypeName, masterName);
+  populateSubCategoryDropdown(catTypeName, masterName, "");
+  updateDealingOfficialDisplay(catTypeName, masterName, "");
+}
+
+function populateCategoryDropdown(catTypeName, masterName, selectedCat = "") {
+  const catSelect = document.getElementById("s3Category");
+  if (!catSelect || !taxonomyData) return;
+
+  const ct = taxonomyData.category_types?.find(c => c.name === catTypeName);
+  const mc = ct?.master_categories?.find(m => m.name === masterName);
+  const cats = mc?.categories || [];
+
+  catSelect.innerHTML = `<option value="">Select Category</option>` +
+    cats.map(c => `<option value="${c.name}" ${c.name.toLowerCase() === selectedCat.toLowerCase() ? "selected" : ""}>${c.name}</option>`).join("");
+}
+
+function onCategorySelect() {
+  const catTypeName = document.querySelector('input[name="screen1CatType"]:checked')?.value || "Academic and Administrative Issues";
+  const masterName = document.getElementById("s3MasterCategory")?.value || "";
+  const catName = document.getElementById("s3Category")?.value || "";
+  populateSubCategoryDropdown(catTypeName, masterName, catName);
+  updateDealingOfficialDisplay(catTypeName, masterName, catName);
+}
+
+function populateSubCategoryDropdown(catTypeName, masterName, catName, selectedSub = "") {
+  const subSelect = document.getElementById("s3SubCategory");
+  if (!subSelect || !taxonomyData) return;
+
+  const ct = taxonomyData.category_types?.find(c => c.name === catTypeName);
+  const mc = ct?.master_categories?.find(m => m.name === masterName);
+  const cat = mc?.categories?.find(c => c.name === catName);
+  const subs = cat?.sub_categories || [];
+
+  subSelect.innerHTML = `<option value="">Select Sub Category</option>` +
+    subs.map(s => `<option value="${s}" ${s.toLowerCase() === selectedSub.toLowerCase() ? "selected" : ""}>${s}</option>`).join("");
+}
+
+function updateDealingOfficialDisplay(catTypeName, masterName, catName) {
+  const officialSpan = document.getElementById("s3DealingOfficialName");
+  if (!officialSpan || !taxonomyData) return;
+
+  const ct = taxonomyData.category_types?.find(c => c.name === catTypeName);
+  const mc = ct?.master_categories?.find(m => m.name === masterName);
+  const cat = mc?.categories?.find(c => c.name === catName);
+
+  if (cat && cat.dealing_person) {
+    const parts = cat.dealing_person.split("::");
+    const name = parts[0];
+    const code = parts[1] ? ` (${parts[1]})` : "";
+    officialSpan.textContent = `${name}${code}`;
+  } else if (currentAiResult?.category?.dealing_official) {
+    const name = currentAiResult.category.dealing_official;
+    const code = currentAiResult.category.official_code ? ` (${currentAiResult.category.official_code})` : "";
+    officialSpan.textContent = `${name}${code}`;
+  } else {
+    officialSpan.textContent = "Assigned automatically upon submission";
+  }
+}
+
+// ── Search Category Filter ──────────────────────────────────────────────────
+function handleCategorySearch(query) {
+  if (!query || query.length < 2 || !taxonomyData) return;
+  const q = query.toLowerCase();
+
+  for (const ct of taxonomyData.category_types || []) {
+    for (const mc of ct.master_categories || []) {
+      for (const cat of mc.categories || []) {
+        if (cat.name.toLowerCase().includes(q) || (cat.sub_categories || []).some(s => s.toLowerCase().includes(q))) {
+          document.getElementById("s3MasterCategory").value = mc.name;
+          onMasterCategorySelect();
+          document.getElementById("s3Category").value = cat.name;
+          onCategorySelect();
+          return;
+        }
+      }
+    }
+  }
+}
+
+// ── Screen 3: Submit RMS Form ───────────────────────────────────────────────
+function handleSubmitRMS() {
+  const master = document.getElementById("s3MasterCategory").value;
+  const category = document.getElementById("s3Category").value;
+  const subCategory = document.getElementById("s3SubCategory").value;
+  const contact = document.getElementById("s3ContactNo").value.trim();
+  const subject = document.getElementById("s3Subject").value.trim();
+  const desc = document.getElementById("s3Description").value.trim();
+  const official = document.getElementById("s3DealingOfficialName").textContent;
+
+  if (!master || !category || !subCategory) {
+    showToast("Please select Master Category, Category, and Sub Category.");
+    return;
   }
 
-  row.innerHTML = `
-    <div class="message-avatar ai">AI</div>
-    <div class="bubble-wrapper">
-      <div class="message-bubble ai">
-        <div class="bubble-meta-header">
-          ${confidenceBadge}
-          <div class="bubble-actions">
-            <button class="action-btn" onclick="copyBubbleText(this)" title="Copy answer">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
-                <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
-              </svg>
-              <span>Copy</span>
-            </button>
-            <button class="action-btn" onclick="rateBubble(this, true)" title="Helpful answer">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <path d="M14 9V5a3 3 0 0 0-3-3l-4 9v11h11.28a2 2 0 0 0 2-1.7l1.38-9a2 2 0 0 0-2-2.3zM7 22H4a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2h3"></path>
-              </svg>
-            </button>
-            <button class="action-btn" onclick="rateBubble(this, false)" title="Inaccurate or incomplete">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <path d="M10 15v4a3 3 0 0 0 3 3l4-9V2H5.72a2 2 0 0 0-2 1.7l-1.38 9a2 2 0 0 0 2 2.3zm7-13h3a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2h-3"></path>
-              </svg>
-            </button>
-          </div>
-        </div>
+  if (!contact || contact.length !== 10 || !/^\d+$/.test(contact)) {
+    showToast("Please provide a valid 10-digit mobile contact number.");
+    return;
+  }
 
-        <div class="bubble-content">${parsedMarkdown}</div>
-        ${citationsHtml}
-        ${escalationHtml}
-      </div>
-    </div>
-  `;
+  if (!subject || !desc) {
+    showToast("Subject and description cannot be empty.");
+    return;
+  }
 
-  messagesContainer.appendChild(row);
-  scrollToBottom();
-}
+  // Generate unique LPU Reference ID
+  const randomRef = "LPU-RMS-" + Math.floor(10000000 + Math.random() * 90000000);
+  const now = new Date().toISOString().split("T")[0];
 
-// ── Typing Indicator ────────────────────────────────────────────────────────
-function showTypingIndicator() {
-  const row = document.createElement('div');
-  row.className = 'typing-row';
-  row.innerHTML = `
-    <div class="message-avatar ai">AI</div>
-    <div class="typing-bubble">
-      <span class="typing-dot"></span>
-      <span class="typing-dot"></span>
-      <span class="typing-dot"></span>
-    </div>
-  `;
-  messagesContainer.appendChild(row);
-  scrollToBottom();
-  return row;
-}
+  // Populate Screen 4 Confirmation
+  document.getElementById("s4RefNo").textContent = randomRef;
+  document.getElementById("s4MasterCategory").textContent = master;
+  document.getElementById("s4CategoryPath").textContent = `${category} > ${subCategory}`;
+  document.getElementById("s4OfficialName").textContent = official;
 
-function removeTypingIndicator(el) {
-  if (el && el.parentNode) el.parentNode.removeChild(el);
-}
-
-// ── Action Handlers ─────────────────────────────────────────────────────────
-function copyBubbleText(btn) {
-  const bubble = btn.closest('.message-bubble');
-  const content = bubble.querySelector('.bubble-content');
-  const text = content.innerText || '';
-
-  navigator.clipboard.writeText(text).then(() => {
-    const span = btn.querySelector('span');
-    span.textContent = 'Copied!';
-    showToast('Answer copied to clipboard');
-    setTimeout(() => { span.textContent = 'Copy'; }, 1500);
+  // Add to simulated history
+  simulatedHistory.unshift({
+    refNo: randomRef,
+    categoryPath: `${master} > ${category} > ${subCategory}`,
+    subject: subject,
+    loggedDate: now,
+    status: "Pending",
+    official: official,
+    rating: "Pending"
   });
+
+  renderHistoryTable();
+  navigateToScreen(4);
+  showToast("RMS Request Logged Successfully!");
 }
 
-function rateBubble(btn, isPositive) {
-  const parent = btn.parentElement;
-  parent.querySelectorAll('.action-btn').forEach(b => b.classList.remove('active'));
-  btn.classList.add('active');
-  showToast(isPositive ? 'Thank you for your feedback! 👍' : 'Feedback noted. We are improving this topic.');
+function handleResetS3() {
+  document.getElementById("officialRmsForm").reset();
+  document.getElementById("s3DealingOfficialName").textContent = "—";
+  updateS3DescCounter();
 }
 
-// ── Markdown & String Processing ────────────────────────────────────────────
-function stripEmbeddedSources(text) {
-  // If the LLM produces a trailing "**Sources:**" block, strip it from body text
-  // since we render it separately as interactive citation pills
-  return text.replace(/\*{0,2}sources\*{0,2}\s*:?\s*\n[\s\S]+$/i, '').trim();
+// ── History Table Rendering ─────────────────────────────────────────────────
+function renderHistoryTable() {
+  const tbody = document.getElementById("rmsHistoryTableBody");
+  if (!tbody) return;
+
+  tbody.innerHTML = simulatedHistory.map(item => `
+    <tr>
+      <td><strong>${item.refNo}</strong></td>
+      <td>${item.categoryPath}</td>
+      <td>${item.subject}</td>
+      <td>${item.loggedDate}</td>
+      <td>
+        <span class="status-badge ${item.status === 'Resolved' ? 'status-resolved' : 'status-pending'}">
+          ${item.status}
+        </span>
+      </td>
+      <td>${item.official}</td>
+      <td>${item.rating}</td>
+    </tr>
+  `).join("");
 }
 
-function renderMarkdown(raw) {
-  if (!raw) return '';
-
-  let html = escapeHtml(raw);
-
-  // Headers (### Header)
-  html = html.replace(/^### (.*$)/gim, '<h4>$1</h4>');
-  html = html.replace(/^## (.*$)/gim, '<h3>$1</h3>');
-  html = html.replace(/^# (.*$)/gim, '<h2>$1</h2>');
-
-  // Blockquotes (> Quote)
-  html = html.replace(/^\> (.*$)/gim, '<blockquote>$1</blockquote>');
-
-  // Bold & Italic
-  html = html.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
-  html = html.replace(/\*(.+?)\*/g, '<em>$1</em>');
-
-  // Inline Code (`code`)
-  html = html.replace(/`([^`]+)`/g, '<code>$1</code>');
-
-  // Bullet Lists (• or - or *)
-  html = html.replace(/^[\s]*[•\-\*]\s+(.+)$/gm, '<li>$1</li>');
-  html = html.replace(/(<li>.*<\/li>\n?)+/g, '<ul>$&</ul>');
-
-  // Numbered Lists (1. Item)
-  html = html.replace(/^[\s]*\d+\.\s+(.+)$/gm, '<li>$1</li>');
-
-  // Paragraph formatting
-  html = html.replace(/\n\n+/g, '</p><p>');
-  html = html.replace(/\n/g, '<br>');
-
-  return `<p>${html}</p>`;
+// ── Reset Flow ──────────────────────────────────────────────────────────────
+function resetEntireFlow() {
+  document.getElementById("preflightForm")?.reset();
+  document.getElementById("officialRmsForm")?.reset();
+  document.getElementById("s1SubjectCount").textContent = "0";
+  document.getElementById("s1DescLeft").textContent = "500";
+  currentAiResult = null;
+  navigateToScreen(1);
 }
 
-// ── Helpers ─────────────────────────────────────────────────────────────────
-function setLoadingState(state) {
-  isLoading = state;
-  queryInput.disabled = state;
-  sendBtn.disabled = state || !queryInput.value.trim();
-  if (!state) queryInput.focus();
-}
+// ── Toast Utility ───────────────────────────────────────────────────────────
+let toastTimer = null;
+function showToast(message) {
+  const toast = document.getElementById("portalToast");
+  if (!toast) return;
 
-function scrollToBottom() {
-  requestAnimationFrame(() => {
-    chatViewport.scrollTop = chatViewport.scrollHeight;
-  });
-}
-
-function generateSessionId() {
-  const cleanId = (studentProfile.id || 'student').toLowerCase().replace(/[^a-z0-9]/g, '');
-  return `session_${cleanId}_${Math.random().toString(36).slice(2, 8)}_${Date.now().toString(36)}`;
-}
-
-function escapeHtml(str) {
-  return (str || '')
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#039;');
-}
-
-function initTextareaAutoResize() {
-  queryInput.addEventListener('input', () => {
-    queryInput.style.height = 'auto';
-    queryInput.style.height = Math.min(queryInput.scrollHeight, 140) + 'px';
-  });
-}
-
-function showToast(message, type = 'info') {
-  const toast = document.createElement('div');
-  toast.className = `toast ${type}`;
   toast.textContent = message;
-  toastContainer.appendChild(toast);
+  toast.classList.add("show");
 
-  setTimeout(() => {
-    toast.style.opacity = '0';
-    toast.style.transform = 'translateY(10px)';
-    toast.style.transition = 'all 0.25s ease';
-    setTimeout(() => toast.remove(), 250);
-  }, 2500);
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => {
+    toast.classList.remove("show");
+  }, 3500);
+}
+
+function onS1CatTypeChange() {
+  // Trigger update if category type is changed on Screen 1
+  const selectedCatType = document.querySelector('input[name="screen1CatType"]:checked')?.value;
+  if (selectedCatType) {
+    populateMasterDropdown(selectedCatType);
+  }
 }
