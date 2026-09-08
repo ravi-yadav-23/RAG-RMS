@@ -273,16 +273,25 @@ def ask(
     if is_low:
         confidence = "low"
 
+    retrieved_snippets = []
+    for c in tracker.chunks_used[:3]:
+        doc = c.get("doc_name") or "Unknown"
+        text = (c.get("text") or "").strip()
+        if text:
+            snippet = text[:200] + ("..." if len(text) > 200 else "")
+            retrieved_snippets.append(f"[{doc}] {snippet}")
+
     chunks_count = len(tracker.chunks_used)
     _current_tracker.reset(token)
 
     return {
-        "answer":        answer_text,
-        "confidence":    confidence,
-        "escalate":      is_low or is_medium,
-        "escalate_soft": is_medium,
-        "sources":       sources,
-        "chunks_used":   chunks_count,
+        "answer":             answer_text,
+        "confidence":         confidence,
+        "escalate":           is_low or is_medium,
+        "escalate_soft":      is_medium,
+        "sources":            sources,
+        "chunks_used":        chunks_count,
+        "retrieved_snippets": retrieved_snippets,
     }
 
 

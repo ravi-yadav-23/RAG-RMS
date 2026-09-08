@@ -15,12 +15,20 @@ This is Stage 2. It does NOT touch Stage 1 chat routes, RAG, or ChromaDB.
 import asyncio
 import logging
 from pathlib import Path
+from typing import Optional
 
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, HTTPException, Request, Query
 from pydantic import BaseModel, Field
 
 from rag.classifier import classify_and_answer, get_full_taxonomy
 from api.limiter import limiter
+from api.models import AutoResolveRequest, AutoResolveResponse, AutoResolveRecord
+from api.analytics import (
+    log_deflection_event,
+    save_auto_resolved_record,
+    get_auto_resolved_records,
+    get_auto_resolved_by_id,
+)
 import config
 
 logger = logging.getLogger(__name__)
@@ -74,6 +82,18 @@ class PreflightResponse(BaseModel):
     }}}
 
 
+class DeflectionRequest(BaseModel):
+    subject: str = Field(default="", description="Subject of the student query")
+    category: str = Field(default="", description="Mapped category")
+    confidence: str = Field(default="high", description="Confidence level")
+    deflected: bool = Field(..., description="True if student marked satisfied/resolved, False if RMS ticket filed")
+
+
+class DeflectionResponse(BaseModel):
+    status: str
+    deflected: bool
+
+
 # ─────────────────────────────────────────────────────────────────────────────
 # Endpoints
 # ─────────────────────────────────────────────────────────────────────────────
@@ -121,6 +141,23 @@ async def rms_preflight(request: Request, body: PreflightRequest):
     )
 
 
+@router.post("/deflection", response_model=DeflectionResponse)
+async def record_deflection(body: DeflectionRequest):
+    """
+    Records student resolution outcome to telemetry:
+    - deflected=true when student clicks 'Yes, My Issue is Resolved'
+    - deflected=false when student proceeds to submit the official RMS ticket
+    """
+    from api.analytics import log_deflection_event
+    log_deflection_event(
+        subject=body.subject,
+        category=body.category,
+        confidence=body.confidence,
+        deflected=body.deflected,
+    )
+    return DeflectionResponse(status="recorded", deflected=body.deflected)
+
+
 @router.get("/taxonomy")
 async def get_taxonomy():
     """
@@ -134,3 +171,65 @@ async def get_taxonomy():
         "category_types": taxonomy.get("category_types", []),
         "location_data": taxonomy.get("location_data", {}),
     }
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Auto-Resolved AI Audit Trail (Proof for DSR / Division of Student Relationship)
+# ─────────────────────────────────────────────────────────────────────────────
+
+@router.post("/auto-resolve", response_model=AutoResolveResponse)
+async def auto_resolve_issue(body: AutoResolveRequest):
+    """
+    Called when a student clicks 'Yes, My Issue is Resolved'.
+    Persists the full query, exact AI answer, citations, student reg ID, and timestamp
+    into an immutable audit record. Returns the generated Resolution ID (e.g. AR-2026-XXXXXXXX)
+    which the student or DSR can quote as proof of policy guidance.
+    """
+    try:
+        record_dict = save_auto_resolved_record(
+            student_id=body.student_id or "22BCS1014",
+            student_name=body.student_name or "Ravi Dahiya",
+            subject=body.subject,
+            description=body.description or "",
+            ai_answer=body.ai_answer,
+            confidence=body.confidence or "high",
+            category_path=body.category_path or "",
+            sources=body.sources or [],
+        )
+        return AutoResolveResponse(
+            status="recorded",
+            resolution_id=record_dict["resolution_id"],
+            record=AutoResolveRecord(**record_dict),
+        )
+    except Exception as e:
+        logger.error("[AUTO_RESOLVE] Failed to store resolution record: %s", e)
+        raise HTTPException(status_code=500, detail="Failed to save resolution audit record.")
+
+
+@router.get("/auto-resolved")
+async def list_auto_resolved(student_id: Optional[str] = Query(None)):
+    """
+    Retrieve auto-resolved records for display in the dedicated 'Auto Resolved' tab.
+    Separated from official RMS History to prevent mixing automated guidance with human tickets.
+    """
+    records = get_auto_resolved_records(student_id=student_id)
+    return {
+        "status": "ok",
+        "total": len(records),
+        "records": records,
+    }
+
+
+@router.get("/auto-resolved/{resolution_id}")
+async def get_auto_resolved_single(resolution_id: str):
+    """
+    Lookup a specific auto-resolution record by ID for DSR verification counter validation.
+    """
+    record = get_auto_resolved_by_id(resolution_id)
+    if not record:
+        raise HTTPException(status_code=404, detail="Auto-resolution record not found.")
+    return {
+        "status": "ok",
+        "record": record,
+    }
+

@@ -1,0 +1,1681 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RMS Admin Portal &mdash; LPU Knowledge Base Management</title>
+  <meta name="robots" content="noindex, nofollow" />
+  <link rel="stylesheet" href="/admin-static/admin.css" />
+</head>
+<body>
+
+<!-- LOGIN GATE -->
+<div id="login-gate">
+  <div class="login-card">
+    <div class="login-logo-row">
+      <img src="/static/logo.svg" alt="LPU" onerror="this.style.display='none'" />
+      <div>
+        <div class="login-portal-name">Lovely Professional University</div>
+        <div class="login-portal-sub">Relationship Management System</div>
+      </div>
+    </div>
+    <div class="login-title">Admin Portal</div>
+    <div class="login-desc">Knowledge Base Management &mdash; Restricted Access</div>
+    <form id="login-form">
+      <div class="login-field">
+        <label for="admin-key-input">Admin Key</label>
+        <input id="admin-key-input" type="password" placeholder="Enter admin key..." autocomplete="current-password" required />
+      </div>
+      <button type="submit" class="btn-login" id="login-btn">Sign In &rarr;</button>
+    </form>
+    <div class="login-error" id="login-error"></div>
+    <div class="login-warning">
+      &#9888; This portal is restricted to authorised DSR officers and KB administrators only.
+      Unauthorised access attempts are logged.
+    </div>
+  </div>
+</div>
+
+<!-- ADMIN APP -->
+<div id="app">
+  <header class="topbar">
+    <div class="topbar-brand">
+      <img src="/static/logo.svg" alt="LPU" onerror="this.style.display='none'" />
+      <div>
+        <div class="topbar-brand-text">LPU &mdash; RMS Admin Portal</div>
+        <div class="topbar-sub">Knowledge Base Management</div>
+      </div>
+    </div>
+    <div class="topbar-badge">Admin</div>
+    <div class="topbar-right">
+      <span id="kb-chunk-count" style="font-size:12px;color:var(--text-muted)"></span>
+      <button class="btn-logout" onclick="logout()">Sign Out</button>
+    </div>
+  </header>
+
+  <div class="layout">
+    <nav class="sidebar">
+      <div class="sidebar-section">
+        <div class="sidebar-section-label">Management</div>
+        <div class="nav-item active" data-tab="kb" onclick="switchTab('kb')">
+          <span class="nav-icon">&#128194;</span><span>Knowledge Base</span>
+          <span class="nav-badge" id="nav-doc-count">--</span>
+        </div>
+        <div class="nav-item" data-tab="faq" onclick="switchTab('faq')">
+          <span class="nav-icon">&#128221;</span><span>FAQ Manager</span>
+          <span class="nav-badge" id="nav-faq-count">--</span>
+        </div>
+      </div>
+      <div class="sidebar-section">
+        <div class="sidebar-section-label">Insights</div>
+        <div class="nav-item" data-tab="analytics" onclick="switchTab('analytics')">
+          <span class="nav-icon">&#128202;</span><span>Analytics</span>
+        </div>
+        <div class="nav-item" data-tab="audit" onclick="switchTab('audit')">
+          <span class="nav-icon">&#128269;</span><span>Audit Log</span>
+        </div>
+      </div>
+      <div class="sidebar-footer">
+        Admin Portal v1.0<br/>Stage 1 &mdash; RAG Knowledge Base
+        <div style="margin-top:12px">
+          <button class="btn btn-ghost btn-sm" style="width:100%;font-size:11px;padding:6px 8px;color:var(--text-muted);border:1px solid var(--border)" onclick="confirmRestartServer()" title="Restart backend API process">&#128260; Restart Server</button>
+        </div>
+      </div>
+    </nav>
+
+    <main class="main-content">
+
+      <!-- KB TAB -->
+      <div id="tab-kb" class="tab-panel">
+        <div class="page-header">
+          <div class="page-header-left">
+            <h2>&#128194; Knowledge Base Documents</h2>
+            <p>Upload, replace, and delete policy documents. All changes are auto-ingested into the vector database.</p>
+          </div>
+          <div class="page-header-actions">
+            <button class="btn btn-secondary" onclick="openCategoryModal()">&#128193; Manage Categories</button>
+            <button class="btn btn-secondary" onclick="confirmReindexAll()" title="Re-ingest all documents into ChromaDB">&#9889; Re-Vectorize All</button>
+            <button class="btn btn-secondary" onclick="refreshDocuments()">&#8635; Refresh</button>
+            <button class="btn btn-primary" onclick="openUploadModal()">&#8679; Upload Document</button>
+          </div>
+        </div>
+        <div class="stat-grid">
+          <div class="stat-card"><div class="stat-label">Total Documents</div><div class="stat-value accent" id="stat-total-docs">--</div></div>
+          <div class="stat-card"><div class="stat-label">Vector Chunks</div><div class="stat-value info" id="stat-total-chunks">--</div></div>
+          <div class="stat-card"><div class="stat-label">Categories</div><div class="stat-value success" id="stat-categories">--</div></div>
+          <div class="stat-card"><div class="stat-label">Not Yet Indexed</div><div class="stat-value danger" id="stat-not-indexed">--</div></div>
+        </div>
+        <div class="filter-bar">
+          <div class="search-box">
+            <span class="search-icon">&#128269;</span>
+            <input class="filter-input search-input" id="doc-search-filter" type="text" placeholder="Search by filename or category..." oninput="filterDocuments()" />
+            <button class="search-clear" id="doc-search-clear" style="display:none" onclick="clearDocSearch()" title="Clear search">&#10005;</button>
+          </div>
+          <div class="filter-group">
+            <label for="doc-category-filter">Category:</label>
+            <select class="filter-select" id="doc-category-filter" onchange="refreshDocuments()">
+              <option value="">All Categories</option>
+            </select>
+          </div>
+          <div class="status-pills">
+            <button class="status-pill active" id="pill-status-all" onclick="setStatusFilter('all')">All (<span id="count-all">0</span>)</button>
+            <button class="status-pill" id="pill-status-indexed" onclick="setStatusFilter('indexed')">&#10003; Indexed (<span id="count-indexed">0</span>)</button>
+            <button class="status-pill warning" id="pill-status-unindexed" onclick="setStatusFilter('unindexed')">&#9888; Not Indexed (<span id="count-unindexed">0</span>)</button>
+          </div>
+          <div class="filter-count" id="doc-filter-count">Showing all documents</div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Filename</th><th>Category</th><th>Size</th><th>Last Modified</th>
+                <th>In Vector DB</th><th>Chunks</th><th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="docs-tbody">
+              <tr><td colspan="7"><div class="loading-row"><span class="spinner"></span>&nbsp;Loading documents...</div></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- FAQ TAB -->
+      <div id="tab-faq" class="tab-panel" style="display:none">
+        <div class="page-header">
+          <div class="page-header-left">
+            <h2>&#128221; FAQ Manager</h2>
+            <p>Add Q&amp;A pairs directly to any category. Entries are instantly vectorized and searchable by students.</p>
+          </div>
+          <div class="page-header-actions">
+            <button class="btn btn-secondary" onclick="refreshFaqs()">&#8635; Refresh</button>
+            <button class="btn btn-primary" onclick="openFaqModal()">+ Add FAQ Entry</button>
+          </div>
+        </div>
+        <div class="filter-bar">
+          <label>Category:</label>
+          <select class="filter-select" id="faq-category-filter" onchange="refreshFaqs()">
+            <option value="">All Categories</option>
+          </select>
+        </div>
+        <div id="faq-list-container">
+          <div class="loading-row"><span class="spinner"></span>&nbsp;Loading FAQs...</div>
+        </div>
+      </div>
+
+      <!-- ANALYTICS TAB -->
+      <div id="tab-analytics" class="tab-panel" style="display:none">
+        <div class="page-header">
+          <div class="page-header-left">
+            <h2>&#128202; Query Analytics</h2>
+            <p>Student query statistics, escalation rates, and knowledge gaps identified from low-confidence responses.</p>
+          </div>
+          <div class="page-header-actions">
+            <button class="btn btn-secondary" onclick="refreshAnalytics()">&#8635; Refresh</button>
+          </div>
+        </div>
+        <div class="filter-bar" style="justify-content:space-between">
+          <div class="status-pills" id="analytics-date-pills">
+            <button class="status-pill active" id="pill-date-all" onclick="setAnalyticsDateFilter(null)">All Time</button>
+            <button class="status-pill" id="pill-date-30" onclick="setAnalyticsDateFilter(30)">Last 30 Days</button>
+            <button class="status-pill" id="pill-date-7" onclick="setAnalyticsDateFilter(7)">Last 7 Days</button>
+            <button class="status-pill" id="pill-date-1" onclick="setAnalyticsDateFilter(1)">Today</button>
+          </div>
+          <div class="filter-count" id="analytics-filter-info">Showing all-time telemetry</div>
+        </div>
+        <div class="stat-grid">
+          <div class="stat-card"><div class="stat-label">Total Queries</div><div class="stat-value accent" id="an-total">--</div><div class="stat-sub" id="an-total-sub">All time</div></div>
+          <div class="stat-card"><div class="stat-label">Escalation Rate</div><div class="stat-value danger" id="an-escalation">--</div><div class="stat-sub" id="an-esc-sub">Tickets raised</div></div>
+          <div class="stat-card"><div class="stat-label">High Confidence</div><div class="stat-value success" id="an-high">--</div><div class="stat-sub" id="an-high-sub">Policy found</div></div>
+          <div class="stat-card"><div class="stat-label">Auto-Resolved</div><div class="stat-value info" id="an-autoresolved">--</div><div class="stat-sub" id="an-ar-sub">No ticket needed</div></div>
+        </div>
+        <div class="card" style="margin-bottom:20px">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;flex-wrap:wrap;gap:8px">
+            <div class="card-title" style="margin-bottom:0">&#128200; Confidence Trends (Resolution Quality Over Time)</div>
+            <div style="display:flex;gap:14px;font-size:11.5px;font-weight:600">
+              <span style="color:var(--success-text)">● High Confidence</span>
+              <span style="color:var(--warning-text)">● Medium</span>
+              <span style="color:#f87171">● Low / Gap</span>
+            </div>
+          </div>
+          <div id="trend-chart-container" style="position:relative;height:170px;width:100%">
+            <canvas id="confidence-trend-canvas" style="width:100%;height:100%;display:block"></canvas>
+          </div>
+          <div id="trend-chart-empty" class="empty-state" style="display:none;padding:24px">
+            <div class="empty-state-icon">&#128200;</div>
+            <h4>No query trends recorded in this time window</h4>
+          </div>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-bottom:20px">
+          <div class="card">
+            <div class="card-title">&#9888; Knowledge Gaps (Low Confidence Queries)</div>
+            <div id="knowledge-gaps-list"><div class="loading-row"><span class="spinner"></span></div></div>
+          </div>
+          <div class="card">
+            <div class="card-title">&#128204; Top Cited Policy Sources</div>
+            <div id="top-sources-list"><div class="loading-row"><span class="spinner"></span></div></div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-title">&#128737; Recent Auto-Resolved Records</div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Resolution ID</th><th>Student</th><th>Subject</th><th>Category</th><th>Date</th><th>Confidence</th></tr></thead>
+              <tbody id="autoresolved-tbody">
+                <tr><td colspan="6"><div class="loading-row"><span class="spinner"></span></div></td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- AUDIT TAB -->
+      <div id="tab-audit" class="tab-panel" style="display:none">
+        <div class="page-header">
+          <div class="page-header-left">
+            <h2>&#128269; Admin Audit Log</h2>
+            <p>Immutable log of all admin actions: uploads, deletions, FAQ changes. Used for accountability tracking.</p>
+          </div>
+          <div class="page-header-actions">
+            <button class="btn btn-secondary" onclick="refreshAudit()">&#8635; Refresh</button>
+          </div>
+        </div>
+        <div class="card">
+          <div id="audit-log-list">
+            <div class="loading-row"><span class="spinner"></span>&nbsp;Loading audit log...</div>
+          </div>
+        </div>
+      </div>
+
+    </main>
+  </div>
+</div>
+
+<!-- UPLOAD MODAL -->
+<div id="upload-modal" class="modal-backdrop" style="display:none" onclick="closeModal('upload-modal')">
+  <div class="modal" onclick="event.stopPropagation()">
+    <div class="modal-header">
+      <div class="modal-title">&#8679; Upload New Document</div>
+      <button class="modal-close" onclick="closeModal('upload-modal')">&#10005;</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-group">
+        <label class="form-label">Category <span style="color:#f87171">*</span></label>
+        <select class="form-select" id="upload-category"><option value="">Select category...</option></select>
+        <div class="form-hint">File will be saved to <code>documents/&lt;category&gt;/</code></div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Document File <span style="color:#f87171">*</span></label>
+        <div class="dropzone" id="upload-dropzone"
+             onclick="document.getElementById('upload-file-input').click()"
+             ondragover="handleDragOver(event)" ondragleave="handleDragLeave(event)" ondrop="handleDrop(event)">
+          <div class="dropzone-icon">&#128196;</div>
+          <div class="dropzone-label" id="dropzone-label">Click to select or drag &amp; drop</div>
+          <div class="dropzone-sub">Supports PDF, DOCX, XLSX, PPTX, TXT, HTML</div>
+        </div>
+        <input type="file" id="upload-file-input"
+               accept=".pdf,.docx,.doc,.xlsx,.xls,.pptx,.ppt,.html,.htm,.txt"
+               onchange="handleFileSelected(this)" style="display:none" />
+      </div>
+      <div id="upload-progress-box" class="upload-progress-box" style="display:none">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+          <span style="font-size:12.5px;font-weight:700;color:var(--text-primary)" id="upload-status-title">Processing document...</span>
+          <span style="font-size:11.5px;color:var(--accent-hover);font-family:monospace;font-weight:700" id="upload-timer">0.0s</span>
+        </div>
+        <div class="progress-bar-container">
+          <div class="progress-bar-fill" id="upload-progress-bar"></div>
+        </div>
+        <div class="progress-stepper">
+          <div class="progress-step active" id="step-upload">
+            <div class="progress-step-icon">1</div>
+            <span>Uploading file to server...</span>
+          </div>
+          <div class="progress-step" id="step-parse">
+            <div class="progress-step-icon">2</div>
+            <span>Layout-aware parsing &amp; table extraction (pymupdf4llm)...</span>
+          </div>
+          <div class="progress-step" id="step-embed">
+            <div class="progress-step-icon">3</div>
+            <span>Generating embeddings &amp; indexing in ChromaDB...</span>
+          </div>
+          <div class="progress-step" id="step-finish">
+            <div class="progress-step-icon">4</div>
+            <span>Knowledge Base updated &amp; verified!</span>
+          </div>
+        </div>
+      </div>
+      <div id="upload-status" style="display:none;margin-top:12px;padding:10px 12px;border-radius:8px;font-size:13px"></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" onclick="closeModal('upload-modal')">Cancel</button>
+      <button class="btn btn-primary" id="upload-submit-btn" onclick="submitUpload()" disabled>Upload &amp; Ingest &rarr;</button>
+    </div>
+  </div>
+</div>
+
+<!-- FAQ MODAL -->
+<div id="faq-modal" class="modal-backdrop" style="display:none" onclick="closeModal('faq-modal')">
+  <div class="modal" onclick="event.stopPropagation()">
+    <div class="modal-header">
+      <div class="modal-title">&#128221; Add FAQ Entry</div>
+      <button class="modal-close" onclick="closeModal('faq-modal')">&#10005;</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-group">
+        <label class="form-label">Category <span style="color:#f87171">*</span></label>
+        <select class="form-select" id="faq-category-select"><option value="">Select category...</option></select>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Question <span style="color:#f87171">*</span></label>
+        <textarea class="form-control" id="faq-question" rows="3"
+          placeholder="e.g. What is the minimum attendance required?"></textarea>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Answer <span style="color:#f87171">*</span></label>
+        <textarea class="form-control" id="faq-answer" rows="6"
+          placeholder="Provide the full, accurate policy answer..."></textarea>
+        <div class="form-hint">This answer will be directly used to respond to matching student queries.</div>
+      </div>
+      <div id="faq-status" style="display:none;margin-top:10px;padding:10px;border-radius:8px;font-size:13px"></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" onclick="closeModal('faq-modal')">Cancel</button>
+      <button class="btn btn-primary" id="faq-submit-btn" onclick="submitFaq()">Save &amp; Vectorize &rarr;</button>
+    </div>
+  </div>
+</div>
+
+<!-- CONFIRM MODAL -->
+<div id="confirm-modal" class="modal-backdrop" style="display:none" onclick="closeModal('confirm-modal')">
+  <div class="modal" onclick="event.stopPropagation()">
+    <div class="modal-header">
+      <div class="modal-title">&#9888; Confirm Deletion</div>
+      <button class="modal-close" onclick="closeModal('confirm-modal')">&#10005;</button>
+    </div>
+    <div class="modal-body">
+      <p id="confirm-message" style="font-size:13.5px;color:var(--text-primary);line-height:1.6"></p>
+      <p style="font-size:12px;color:#f87171;margin-top:12px">
+        &#9888; This action is irreversible. All associated vector chunks will also be removed.
+      </p>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" onclick="closeModal('confirm-modal')">Cancel</button>
+      <button class="btn btn-danger" id="confirm-ok-btn">Delete &rarr;</button>
+    </div>
+  </div>
+</div>
+
+<!-- KNOWLEDGE GAP DETAIL MODAL -->
+<div id="gap-modal" class="modal-backdrop" style="display:none" onclick="closeModal('gap-modal')">
+  <div class="modal" style="max-width:600px" onclick="event.stopPropagation()">
+    <div class="modal-header">
+      <div class="modal-title">&#9888; Knowledge Gap Telemetry Summary</div>
+      <button class="modal-close" onclick="closeModal('gap-modal')">&#10005;</button>
+    </div>
+    <div class="modal-body">
+      <div style="background:var(--bg-card);border:1px solid var(--border);border-radius:8px;padding:14px 16px;margin-bottom:16px;">
+        <div style="font-size:11px;color:var(--text-faint);text-transform:uppercase;font-weight:700;letter-spacing:.04em;margin-bottom:4px;">Student Query</div>
+        <div id="gap-modal-query" style="font-size:15px;font-weight:700;color:var(--text-primary);line-height:1.4;"></div>
+      </div>
+
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:16px;">
+        <div style="background:var(--bg-card);padding:10px 12px;border-radius:6px;border:1px solid var(--border)">
+          <div style="font-size:11px;color:var(--text-muted)">Confidence Rating</div>
+          <div id="gap-modal-conf" style="font-size:14px;font-weight:700;margin-top:2px"></div>
+        </div>
+        <div style="background:var(--bg-card);padding:10px 12px;border-radius:6px;border:1px solid var(--border)">
+          <div style="font-size:11px;color:var(--text-muted)">RMS Escalation</div>
+          <div id="gap-modal-escalate" style="font-size:14px;font-weight:700;margin-top:2px"></div>
+        </div>
+        <div style="background:var(--bg-card);padding:10px 12px;border-radius:6px;border:1px solid var(--border)">
+          <div style="font-size:11px;color:var(--text-muted)">Response Latency</div>
+          <div id="gap-modal-time" style="font-size:13px;font-family:monospace;color:var(--text-primary);margin-top:2px"></div>
+        </div>
+        <div style="background:var(--bg-card);padding:10px 12px;border-radius:6px;border:1px solid var(--border)">
+          <div style="font-size:11px;color:var(--text-muted)">Timestamp</div>
+          <div id="gap-modal-ts" style="font-size:12px;color:var(--text-primary);margin-top:2px"></div>
+        </div>
+      </div>
+
+      <div style="margin-bottom:16px">
+        <div style="font-size:11.5px;font-weight:700;color:var(--text-muted);text-transform:uppercase;margin-bottom:6px">Cited Knowledge Sources</div>
+        <div id="gap-modal-sources" style="font-size:12.5px;color:var(--text-primary)"></div>
+      </div>
+
+      <div style="margin-bottom:16px">
+        <div style="font-size:11.5px;font-weight:700;color:var(--text-muted);text-transform:uppercase;margin-bottom:6px">&#128269; Clues &amp; Candidate Chunks Retrieved by AI</div>
+        <div id="gap-modal-snippets" style="font-size:12px;display:flex;flex-direction:column;gap:8px"></div>
+      </div>
+
+      <div style="background:rgba(217,119,6,0.12);border:1px solid var(--accent);border-radius:8px;padding:12px 14px;">
+        <div style="font-size:12.5px;font-weight:700;color:var(--accent-hover);margin-bottom:4px">&#128161; Recommended Admin Action</div>
+        <div style="font-size:12px;color:var(--text-primary);line-height:1.5">
+          No official university policy document was found to answer this student's query with high confidence. Add an FAQ entry or upload a policy PDF for this topic to resolve future queries automatically.
+        </div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" onclick="closeModal('gap-modal')">Close</button>
+      <button class="btn btn-primary" id="gap-add-faq-btn">+ Add FAQ for this Query</button>
+    </div>
+  </div>
+</div>
+
+<!-- CATEGORY MANAGEMENT MODAL -->
+<div id="category-modal" class="modal-backdrop" style="display:none" onclick="closeModal('category-modal')">
+  <div class="modal" style="max-width:680px" onclick="event.stopPropagation()">
+    <div class="modal-header">
+      <div class="modal-title">&#128193; Category Management</div>
+      <button class="modal-close" onclick="closeModal('category-modal')">&#10005;</button>
+    </div>
+    <div class="modal-body">
+      <div style="display:flex;gap:8px;margin-bottom:18px">
+        <input class="form-control" id="new-category-input" type="text" placeholder="Enter new category name (e.g. Sports, Library, Hostel)..." style="flex:1" />
+        <button class="btn btn-primary" onclick="submitCreateCategory()">+ Add Category</button>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>Category</th><th>Documents</th><th>Total Chunks</th><th>Actions</th></tr>
+          </thead>
+          <tbody id="category-modal-tbody">
+            <tr><td colspan="4"><div class="loading-row"><span class="spinner"></span>&nbsp;Loading categories...</div></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" onclick="closeModal('category-modal')">Close</button>
+    </div>
+  </div>
+</div>
+
+<!-- REINDEX ALL PROGRESS MODAL -->
+<div id="reindex-modal" class="modal-backdrop" style="display:none">
+  <div class="modal" style="max-width:480px">
+    <div class="modal-header">
+      <div class="modal-title">&#9889; Re-Vectorizing Knowledge Base</div>
+    </div>
+    <div class="modal-body" style="text-align:center;padding:24px 16px">
+      <div id="reindex-spinner" class="spinner" style="width:36px;height:36px;margin:0 auto 16px"></div>
+      <h4 id="reindex-status-title" style="margin-bottom:8px">Processing all documents...</h4>
+      <p id="reindex-status-desc" style="font-size:12.5px;color:var(--text-muted);line-height:1.5">
+        Re-parsing layout and computing sentence embeddings for all policy files in <code>documents/</code>. This may take 20–45 seconds. Please do not close this window.
+      </p>
+      <div id="reindex-result-box" style="display:none;margin-top:16px;text-align:left"></div>
+    </div>
+    <div class="modal-footer" id="reindex-modal-footer" style="display:none">
+      <button class="btn btn-primary" onclick="closeModal('reindex-modal'); refreshDocuments();">Done &rarr;</button>
+    </div>
+  </div>
+<!-- SERVER RESTART OVERLAY -->
+<div id="restart-overlay" class="modal-backdrop" style="display:none;z-index:99999;background:rgba(10,13,18,0.92);backdrop-filter:blur(8px)">
+  <div class="modal" style="max-width:440px;text-align:center;padding:32px 24px">
+    <div class="spinner" style="width:42px;height:42px;margin:0 auto 20px;border-width:3px"></div>
+    <h3 style="margin-bottom:8px">&#128260; Restarting API Server</h3>
+    <p id="restart-status-msg" style="color:var(--text-muted);font-size:13px;line-height:1.5;margin-bottom:16px">
+      Reloading backend process... Reconnecting in <strong id="restart-countdown" style="color:var(--accent-hover);font-size:15px">5</strong>s
+    </p>
+    <div style="font-size:11.5px;color:var(--text-faint)">The page will reload automatically once the server is back online.</div>
+  </div>
+<!-- FLOATING CHATBOT WIDGET -->
+<div class="floating-chatbot-container">
+  <button type="button" class="chat-trigger-btn" id="admin-chat-trigger" onclick="toggleAdminChat()" title="Ask UniAssist AI">
+    <span class="chat-trigger-icon">&#128172;</span>
+    <span class="chat-trigger-pulse"></span>
+    <span class="chat-trigger-tooltip">Ask UniAssist AI</span>
+  </button>
+
+  <div class="chat-window" id="admin-chat-window" style="display:none">
+    <div class="chat-header">
+      <div class="chat-header-info">
+        <div class="chat-avatar">&#127891;</div>
+        <div class="chat-title-box">
+          <h4>UniAssist AI</h4>
+          <p><span class="chat-status-dot"></span> Online &middot; Policy Guide</p>
+        </div>
+      </div>
+      <div class="chat-header-actions">
+        <button type="button" class="chat-header-btn" onclick="clearAdminChat()" title="Clear Chat">&#128465;</button>
+        <button type="button" class="chat-header-btn" onclick="toggleAdminChat()" title="Close">&#10005;</button>
+      </div>
+    </div>
+    <div class="chat-messages" id="admin-chat-messages">
+      <div class="chat-msg chat-msg-bot">
+        <div class="chat-bubble-bot">
+          Hello! &#128075; I'm <strong>UniAssist AI</strong>. Ask any question about university policies to test the AI answer.
+        </div>
+      </div>
+      <div class="chat-suggestions" id="admin-chat-suggestions">
+        <div style="font-size:10.5px;font-weight:700;color:var(--text-faint);text-transform:uppercase">Suggested Questions:</div>
+        <button type="button" class="chat-chip" onclick="sendAdminChatQuick('What is the minimum attendance required for exams?')">What is the minimum attendance required?</button>
+        <button type="button" class="chat-chip" onclick="sendAdminChatQuick('Can I get duty leave for participating in hackathons?')">Can I get duty leave for hackathons?</button>
+        <button type="button" class="chat-chip" onclick="sendAdminChatQuick('What is the hostel leave policy?')">What is the hostel leave policy?</button>
+      </div>
+    </div>
+    <div class="chat-input-bar">
+      <input type="text" class="chat-input" id="admin-chat-input" placeholder="Ask a university policy query..." onkeydown="handleAdminChatKey(event)" />
+      <button type="button" class="chat-send-btn" id="admin-chat-send" onclick="sendAdminChatMessage()">&#10148;</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast-container" id="toast-container"></div>
+
+<script>
+'use strict';
+
+// ── State
+let ADMIN_KEY = '';
+let ADMIN_JWT = '';
+let allDocuments = [];
+let allFaqs = [];
+let allCategories = [];
+let latestKnowledgeGaps = [];
+let docStatusFilter = 'all';
+let analyticsDaysFilter = null;
+let selectedUploadFile = null;
+
+// ── Auth
+document.getElementById('login-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const key = document.getElementById('admin-key-input').value.trim();
+  const btn = document.getElementById('login-btn');
+  const err = document.getElementById('login-error');
+  btn.textContent = 'Verifying...';
+  btn.disabled = true;
+  err.classList.remove('show');
+  try {
+    const resp = await fetch('/api/admin/ping', { headers: { 'X-Admin-Key': key } });
+    if (resp.ok) {
+      const data = await resp.json();
+      ADMIN_KEY = key;
+      if (data.token) {
+        ADMIN_JWT = data.token;
+        sessionStorage.setItem('__rms_admin_jwt__', data.token);
+      }
+      sessionStorage.setItem('__rms_admin_key__', key);
+      showApp();
+    } else if (resp.status === 429) {
+      err.textContent = 'Too many attempts (rate-limited). Please wait 1 minute before retrying.';
+      err.classList.add('show');
+    } else {
+      err.textContent = resp.status === 403 ? 'Invalid admin key. Access denied.' : 'Authentication failed.';
+      err.classList.add('show');
+    }
+  } catch (ex) {
+    err.textContent = 'Could not connect to server. Is the backend running?';
+    err.classList.add('show');
+  } finally {
+    btn.textContent = 'Sign In →';
+    btn.disabled = false;
+  }
+});
+
+function logout() {
+  sessionStorage.removeItem('__rms_admin_key__');
+  sessionStorage.removeItem('__rms_admin_jwt__');
+  ADMIN_KEY = '';
+  ADMIN_JWT = '';
+  document.getElementById('app').classList.remove('visible');
+  document.getElementById('login-gate').style.display = 'flex';
+  document.getElementById('admin-key-input').value = '';
+}
+
+function showApp() {
+  document.getElementById('login-gate').style.display = 'none';
+  document.getElementById('app').classList.add('visible');
+  loadInitialData();
+}
+
+window.addEventListener('DOMContentLoaded', () => {
+  const savedJwt = sessionStorage.getItem('__rms_admin_jwt__');
+  const savedKey = sessionStorage.getItem('__rms_admin_key__');
+  if (savedJwt || savedKey) {
+    ADMIN_JWT = savedJwt || '';
+    ADMIN_KEY = savedKey || '';
+    const authHeaders = ADMIN_JWT
+      ? { 'Authorization': 'Bearer ' + ADMIN_JWT, 'X-Admin-Key': ADMIN_JWT }
+      : { 'X-Admin-Key': ADMIN_KEY };
+    fetch('/api/admin/ping', { headers: authHeaders })
+      .then(r => {
+        if (r.ok) {
+          r.json().then(data => {
+            if (data.token) {
+              ADMIN_JWT = data.token;
+              sessionStorage.setItem('__rms_admin_jwt__', data.token);
+            }
+          });
+          showApp();
+        }
+      })
+      .catch(() => {});
+  }
+});
+
+// ── API helper
+async function api(method, path, body = null, isFormData = false) {
+  const token = ADMIN_JWT || ADMIN_KEY;
+  const headers = {
+    'X-Admin-Key': token,
+    'Authorization': 'Bearer ' + token,
+  };
+  if (body && !isFormData) headers['Content-Type'] = 'application/json';
+  const opts = { method, headers };
+  if (body) opts.body = isFormData ? body : JSON.stringify(body);
+  const resp = await fetch(path, opts);
+  if (!resp.ok) {
+    const err = await resp.json().catch(() => ({ detail: resp.statusText }));
+    const errorObj = new Error(err.detail || resp.statusText);
+    errorObj.status = resp.status;
+    throw errorObj;
+  }
+  return resp.json();
+}
+
+// ── Tab Switching
+function switchTab(tab) {
+  document.querySelectorAll('.tab-panel').forEach(el => el.style.display = 'none');
+  document.querySelectorAll('.nav-item').forEach(el => el.classList.remove('active'));
+  document.getElementById('tab-' + tab).style.display = '';
+  document.querySelector('[data-tab="' + tab + '"]').classList.add('active');
+  if (tab === 'kb')        refreshDocuments();
+  if (tab === 'faq')       refreshFaqs();
+  if (tab === 'analytics') refreshAnalytics();
+  if (tab === 'audit')     refreshAudit();
+}
+
+// ── Initial Load
+async function loadInitialData() {
+  try {
+    const data = await api('GET', '/api/admin/documents');
+    allCategories = data.categories || [];
+    populateCategorySelects(allCategories);
+    allDocuments = data.documents || [];
+    renderDocuments();
+    updateDocStats();
+  } catch (ex) {
+    toast('Could not load initial data: ' + ex.message, 'error');
+  }
+}
+
+function populateCategorySelects(categories) {
+  const ids = ['doc-category-filter','upload-category','faq-category-filter','faq-category-select'];
+  ids.forEach(id => {
+    const sel = document.getElementById(id);
+    if (!sel) return;
+    const currentVal = sel.value;
+    const isFilter = id.includes('filter');
+    const firstLabel = isFilter ? 'All Categories' : 'Select category...';
+    sel.innerHTML = '<option value="">' + firstLabel + '</option>';
+    categories.forEach(cat => {
+      const opt = document.createElement('option');
+      opt.value = cat;
+      opt.textContent = cat.charAt(0).toUpperCase() + cat.slice(1);
+      sel.appendChild(opt);
+    });
+    if (currentVal && categories.includes(currentVal)) {
+      sel.value = currentVal;
+    }
+  });
+}
+
+// ── Documents Tab
+async function refreshDocuments() {
+  const catFilter = (document.getElementById('doc-category-filter') || {}).value || '';
+  const url = '/api/admin/documents' + (catFilter ? '?category=' + catFilter : '');
+  const tbody = document.getElementById('docs-tbody');
+  tbody.innerHTML = '<tr><td colspan="7"><div class="loading-row"><span class="spinner"></span>&nbsp;Loading...</div></td></tr>';
+  try {
+    const data = await api('GET', url);
+    allDocuments = data.documents || [];
+    allCategories = data.categories || [];
+    populateCategorySelects(allCategories);
+    renderDocuments();
+    updateDocStats();
+  } catch (ex) {
+    tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;padding:24px;color:#f87171">Error: ' + esc(ex.message) + '</td></tr>';
+  }
+}
+
+function updateDocStats() {
+  const notIndexed = allDocuments.filter(d => !d.in_vector_db || d.chunk_count === 0).length;
+  const indexed = allDocuments.filter(d => d.in_vector_db && d.chunk_count > 0).length;
+  const totalChunks = allDocuments.reduce((s, d) => s + d.chunk_count, 0);
+  setText('stat-total-docs', allDocuments.length);
+  setText('stat-total-chunks', totalChunks.toLocaleString());
+  setText('stat-categories', allCategories.length);
+  setText('stat-not-indexed', notIndexed);
+  setText('nav-doc-count', allDocuments.length);
+  setText('kb-chunk-count', totalChunks.toLocaleString() + ' chunks in KB');
+
+  // Update status pill counter badges
+  setText('count-all', allDocuments.length);
+  setText('count-indexed', indexed);
+  setText('count-unindexed', notIndexed);
+}
+
+function setStatusFilter(status) {
+  docStatusFilter = status;
+  document.querySelectorAll('.status-pill').forEach(btn => btn.classList.remove('active'));
+  const btn = document.getElementById('pill-status-' + status);
+  if (btn) btn.classList.add('active');
+  renderDocuments();
+}
+
+function clearDocSearch() {
+  const input = document.getElementById('doc-search-filter');
+  if (input) input.value = '';
+  const clearBtn = document.getElementById('doc-search-clear');
+  if (clearBtn) clearBtn.style.display = 'none';
+  renderDocuments();
+}
+
+function filterDocuments() {
+  const input = document.getElementById('doc-search-filter');
+  const clearBtn = document.getElementById('doc-search-clear');
+  if (input && clearBtn) {
+    clearBtn.style.display = input.value.trim() ? 'block' : 'none';
+  }
+  renderDocuments();
+}
+
+function renderDocuments() {
+  const search = ((document.getElementById('doc-search-filter') || {}).value || '').trim().toLowerCase();
+  const tbody = document.getElementById('docs-tbody');
+
+  let filtered = allDocuments;
+
+  // Filter by status pill
+  if (docStatusFilter === 'indexed') {
+    filtered = filtered.filter(d => d.in_vector_db && d.chunk_count > 0);
+  } else if (docStatusFilter === 'unindexed') {
+    filtered = filtered.filter(d => !d.in_vector_db || d.chunk_count === 0);
+  }
+
+  // Filter by search text
+  if (search) {
+    filtered = filtered.filter(d =>
+      d.filename.toLowerCase().includes(search) ||
+      d.category.toLowerCase().includes(search)
+    );
+  }
+
+  // Update count indicator
+  const countEl = document.getElementById('doc-filter-count');
+  if (countEl) {
+    if (search || docStatusFilter !== 'all') {
+      countEl.textContent = 'Showing ' + filtered.length + ' of ' + allDocuments.length + ' documents';
+    } else {
+      countEl.textContent = 'Showing all ' + allDocuments.length + ' documents';
+    }
+  }
+
+  if (!filtered.length) {
+    tbody.innerHTML = '<tr><td colspan="7"><div class="empty-state"><div class="empty-state-icon">&#128269;</div><h4>No matching documents</h4><p>' +
+      (search ? 'No documents match "' + esc(search) + '". Try another keyword or clear search.' : 'No documents match this filter status.') +
+      '</p></div></td></tr>';
+    return;
+  }
+
+  tbody.innerHTML = filtered.map(doc => {
+    const isIndexed = doc.in_vector_db && doc.chunk_count > 0;
+    return '<tr>' +
+      '<td class="td-filename"><a href="/api/admin/documents/' + encodeURIComponent(doc.filename) + '/view?key=' + encodeURIComponent(ADMIN_KEY) + '" target="_blank" style="color:var(--accent-hover);text-decoration:none;font-weight:600;" title="Open document in new tab">&#128196; ' + esc(doc.filename) + '</a></td>' +
+      '<td class="td-category">' + esc(doc.category) + '</td>' +
+      '<td class="td-size">' + fmtBytes(doc.size_bytes) + '</td>' +
+      '<td class="td-date">' + esc(doc.last_modified) + '</td>' +
+      '<td>' + (isIndexed ? '<span class="badge badge-success">&#10003; Indexed</span>' : '<span class="badge badge-warning" title="Document not in vector database!">&#9888; Not indexed</span>') + '</td>' +
+      '<td><span class="chunk-pill ' + (doc.chunk_count === 0 ? 'warning' : '') + '">' + doc.chunk_count + '</span></td>' +
+      '<td class="td-actions">' +
+        (!isIndexed ? '<button class="btn btn-warning-sm btn-sm" data-fn="' + esc(doc.filename) + '" onclick="reingestDoc(this.dataset.fn)" title="Re-ingest this file into vector database">&#9889; Re-ingest</button>' : '') +
+        '<button class="btn btn-ghost btn-sm" data-fn="' + esc(doc.filename) + '" onclick="openReplaceInput(this.dataset.fn)">&#9851; Replace</button>' +
+        '<button class="btn btn-danger btn-sm" data-fn="' + esc(doc.filename) + '" data-cat="' + esc(doc.category) + '" onclick="confirmDeleteDoc(this.dataset.fn, this.dataset.cat)">&#128465; Delete</button>' +
+      '</td></tr>';
+  }).join('');
+}
+
+async function reingestDoc(filename) {
+  toast('Re-ingesting "' + filename + '"...', 'info');
+  try {
+    const data = await api('POST', '/api/admin/documents/' + encodeURIComponent(filename) + '/reingest');
+    if (data.chunks_added > 0) {
+      toast('Re-ingested "' + filename + '": ' + data.chunks_added + ' chunks vectorized.', 'success');
+    } else {
+      toast('Ingested 0 chunks: ' + (data.reason || 'Check file format.'), 'warning');
+    }
+    refreshDocuments();
+  } catch (ex) {
+    toast('Re-ingest failed: ' + ex.message, 'error');
+  }
+}
+
+function openReplaceInput(filename) {
+  const input = document.createElement('input');
+  input.type = 'file';
+  input.accept = '.pdf,.docx,.doc,.xlsx,.xls,.pptx,.ppt,.html,.htm,.txt';
+  input.onchange = () => { if (input.files[0]) submitReplace(filename, input.files[0]); };
+  input.click();
+}
+
+async function submitReplace(oldFilename, newFile) {
+  toast('Replacing "' + oldFilename + '"...', 'info');
+  const fd = new FormData();
+  fd.append('file', newFile);
+  try {
+    const resp = await fetch('/api/admin/documents/' + encodeURIComponent(oldFilename) + '/replace', {
+      method: 'PUT', headers: { 'X-Admin-Key': ADMIN_KEY }, body: fd
+    });
+    if (!resp.ok) { const e = await resp.json().catch(() => ({})); throw new Error(e.detail || resp.statusText); }
+    const data = await resp.json();
+    toast('Replaced: ' + data.chunks_removed + ' old chunks removed, ' + data.chunks_added + ' new chunks added.', 'success');
+    refreshDocuments();
+  } catch (ex) { toast('Replace failed: ' + ex.message, 'error'); }
+}
+
+function confirmDeleteDoc(filename, category) {
+  setText('confirm-message', 'Are you sure you want to delete "' + filename + '" (' + category + ')? The file will be permanently removed from disk and all its vector chunks will be erased from the knowledge base.');
+  document.getElementById('confirm-ok-btn').onclick = () => { closeModal('confirm-modal'); deleteDocument(filename); };
+  document.getElementById('confirm-modal').style.display = 'flex';
+}
+
+async function deleteDocument(filename) {
+  try {
+    const data = await api('DELETE', '/api/admin/documents/' + encodeURIComponent(filename));
+    toast('Deleted "' + filename + '" -- ' + data.chunks_deleted + ' chunks removed.', 'success');
+    refreshDocuments();
+  } catch (ex) { toast('Delete failed: ' + ex.message, 'error'); }
+}
+
+// ── Upload Modal
+let uploadTimerInterval = null;
+
+function resetUploadStepper() {
+  if (uploadTimerInterval) { clearInterval(uploadTimerInterval); uploadTimerInterval = null; }
+  const box = document.getElementById('upload-progress-box');
+  if (box) box.style.display = 'none';
+  const bar = document.getElementById('upload-progress-bar');
+  if (bar) bar.style.width = '0%';
+  const timer = document.getElementById('upload-timer');
+  if (timer) timer.textContent = '0.0s';
+  ['step-upload', 'step-parse', 'step-embed', 'step-finish'].forEach((id, idx) => {
+    const el = document.getElementById(id);
+    if (el) {
+      el.className = 'progress-step';
+      const icon = el.querySelector('.progress-step-icon');
+      if (icon) icon.textContent = (idx + 1);
+    }
+  });
+  const step1 = document.getElementById('step-upload');
+  if (step1) step1.className = 'progress-step active';
+}
+
+function setUploadStep(stepIndex) {
+  const steps = ['step-upload', 'step-parse', 'step-embed', 'step-finish'];
+  const titles = [
+    'Uploading file to server...',
+    'Parsing layout & markdown tables (pymupdf4llm)...',
+    'Generating embeddings & indexing into ChromaDB...',
+    'Knowledge Base updated & verified!'
+  ];
+  const widths = ['25%', '55%', '85%', '100%'];
+
+  steps.forEach((id, idx) => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    const icon = el.querySelector('.progress-step-icon');
+    if (idx < stepIndex) {
+      el.className = 'progress-step done';
+      if (icon) icon.innerHTML = '&#10003;';
+    } else if (idx === stepIndex) {
+      el.className = 'progress-step active';
+      if (icon) icon.textContent = (idx + 1);
+    } else {
+      el.className = 'progress-step';
+      if (icon) icon.textContent = (idx + 1);
+    }
+  });
+
+  const titleEl = document.getElementById('upload-status-title');
+  if (titleEl && titles[stepIndex]) titleEl.textContent = titles[stepIndex];
+  const bar = document.getElementById('upload-progress-bar');
+  if (bar && widths[stepIndex]) bar.style.width = widths[stepIndex];
+}
+
+function openUploadModal() {
+  selectedUploadFile = null;
+  document.getElementById('upload-category').value = '';
+  document.getElementById('dropzone-label').textContent = 'Click to select or drag & drop';
+  document.getElementById('upload-submit-btn').disabled = true;
+  document.getElementById('upload-status').style.display = 'none';
+  resetUploadStepper();
+  document.getElementById('upload-modal').style.display = 'flex';
+}
+
+function handleFileSelected(input) {
+  if (input.files[0]) {
+    selectedUploadFile = input.files[0];
+    document.getElementById('dropzone-label').textContent = selectedUploadFile.name;
+    document.getElementById('upload-submit-btn').disabled = false;
+  }
+}
+function handleDragOver(e) { e.preventDefault(); document.getElementById('upload-dropzone').classList.add('drag-over'); }
+function handleDragLeave()  { document.getElementById('upload-dropzone').classList.remove('drag-over'); }
+function handleDrop(e) {
+  e.preventDefault();
+  document.getElementById('upload-dropzone').classList.remove('drag-over');
+  const file = e.dataTransfer.files[0];
+  if (file) { selectedUploadFile = file; document.getElementById('dropzone-label').textContent = file.name; document.getElementById('upload-submit-btn').disabled = false; }
+}
+
+async function submitUpload() {
+  const category = document.getElementById('upload-category').value;
+  if (!category) { toast('Please select a category.', 'error'); return; }
+  if (!selectedUploadFile) { toast('Please select a file.', 'error'); return; }
+
+  const btn = document.getElementById('upload-submit-btn');
+  const status = document.getElementById('upload-status');
+  const progBox = document.getElementById('upload-progress-box');
+
+  btn.disabled = true;
+  btn.textContent = 'Processing...';
+  status.style.display = 'none';
+  progBox.style.display = 'block';
+
+  resetUploadStepper();
+  setUploadStep(0);
+
+  const startTime = Date.now();
+  uploadTimerInterval = setInterval(() => {
+    const elapsed = ((Date.now() - startTime) / 1000).toFixed(1);
+    const timerEl = document.getElementById('upload-timer');
+    if (timerEl) timerEl.textContent = elapsed + 's';
+
+    // Transition stepper milestones based on elapsed time
+    if (elapsed > 1.2 && elapsed < 3.5) {
+      setUploadStep(1); // parsing layout
+    } else if (elapsed >= 3.5) {
+      setUploadStep(2); // computing embeddings
+    }
+  }, 100);
+
+  const fd = new FormData();
+  fd.append('file', selectedUploadFile);
+  fd.append('category', category);
+
+  try {
+    const token = ADMIN_JWT || ADMIN_KEY;
+    const resp = await fetch('/api/admin/documents/upload', {
+      method: 'POST',
+      headers: {
+        'X-Admin-Key': token,
+        'Authorization': 'Bearer ' + token,
+      },
+      body: fd
+    });
+    if (!resp.ok) {
+      const e = await resp.json().catch(() => ({}));
+      const errObj = new Error(e.detail || resp.statusText);
+      errObj.status = resp.status;
+      throw errObj;
+    }
+    const data = await resp.json();
+
+    if (uploadTimerInterval) { clearInterval(uploadTimerInterval); uploadTimerInterval = null; }
+    setUploadStep(3); // 100% complete
+
+    status.style.cssText = 'display:block;background:rgba(35,134,54,.15);color:var(--success-text);padding:10px 12px;border-radius:8px;font-size:13px;margin-top:12px';
+    status.innerHTML = '&#9989; <strong>Success!</strong> "' + esc(data.filename) + '" ingested &amp; indexed into ChromaDB with <strong>' + data.chunks_added + ' chunks</strong>.';
+    toast('Uploaded: ' + data.filename + ' (' + data.chunks_added + ' chunks)', 'success');
+
+    setTimeout(() => {
+      closeModal('upload-modal');
+      refreshDocuments();
+    }, 1800);
+  } catch (ex) {
+    if (uploadTimerInterval) { clearInterval(uploadTimerInterval); uploadTimerInterval = null; }
+    const isDup = ex.status === 409 || (ex.message && ex.message.includes('Duplicate document detected'));
+    if (isDup) {
+      status.style.cssText = 'display:block;background:rgba(217,119,6,.15);border:1px solid var(--accent);color:var(--warning-text);padding:10px 12px;border-radius:8px;font-size:12.5px;margin-top:12px;line-height:1.4';
+      status.innerHTML = '&#9888; <strong>Duplicate Document:</strong> ' + esc(ex.message);
+      toast('Duplicate document blocked: file content already exists.', 'warning');
+    } else {
+      status.style.cssText = 'display:block;background:var(--danger-light);color:#f87171;padding:10px 12px;border-radius:8px;font-size:13px;margin-top:12px';
+      status.innerHTML = '&#10005; <strong>Upload error:</strong> ' + esc(ex.message);
+      toast('Upload failed: ' + ex.message, 'error');
+    }
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Upload & Ingest';
+  }
+}
+
+// ── FAQ Tab
+async function refreshFaqs() {
+  const catFilter = (document.getElementById('faq-category-filter') || {}).value || '';
+  const url = '/api/admin/faqs' + (catFilter ? '?category=' + catFilter : '');
+  const container = document.getElementById('faq-list-container');
+  container.innerHTML = '<div class="loading-row"><span class="spinner"></span>&nbsp;Loading FAQs...</div>';
+  try {
+    const data = await api('GET', url);
+    allFaqs = data.faqs || [];
+    allCategories = data.categories || [];
+    populateCategorySelects(allCategories);
+    setText('nav-faq-count', allFaqs.length);
+    renderFaqs();
+  } catch (ex) {
+    container.innerHTML = '<div style="color:#f87171;padding:16px">Error: ' + esc(ex.message) + '</div>';
+  }
+}
+
+function renderFaqs() {
+  const container = document.getElementById('faq-list-container');
+  if (!allFaqs.length) {
+    container.innerHTML = '<div class="empty-state"><div class="empty-state-icon">&#128221;</div><h4>No FAQ entries yet</h4><p>Click "Add FAQ Entry" to add a Q&amp;A pair to a category.</p></div>';
+    return;
+  }
+  container.innerHTML = '<div class="faq-list">' + allFaqs.map(faq =>
+    '<div class="faq-card">' +
+    '<div class="faq-body">' +
+    '<div class="faq-id">' + esc(faq.faq_id) + ' &middot; ' + esc(faq.category) + '</div>' +
+    '<div class="faq-question">Q: ' + esc(faq.question) + '</div>' +
+    '<div class="faq-answer">A: ' + esc(faq.answer) + '</div>' +
+    '<div class="faq-meta">Added: ' + (faq.created_at ? new Date(faq.created_at).toLocaleString('en-IN') : '--') + '</div>' +
+    '</div>' +
+    '<div class="faq-actions">' +
+    '<button class="btn btn-danger btn-sm" data-id="' + esc(faq.faq_id) + '" data-cat="' + esc(faq.category) + '" onclick="confirmDeleteFaq(this.dataset.id, this.dataset.cat)">&#128465; Delete</button>' +
+    '</div></div>'
+  ).join('') + '</div>';
+}
+
+function openFaqModal() {
+  document.getElementById('faq-category-select').value = '';
+  document.getElementById('faq-question').value = '';
+  document.getElementById('faq-answer').value = '';
+  document.getElementById('faq-status').style.display = 'none';
+  document.getElementById('faq-submit-btn').disabled = false;
+  document.getElementById('faq-submit-btn').textContent = 'Save & Vectorize';
+  document.getElementById('faq-modal').style.display = 'flex';
+}
+
+async function submitFaq() {
+  const category = document.getElementById('faq-category-select').value;
+  const question = document.getElementById('faq-question').value.trim();
+  const answer   = document.getElementById('faq-answer').value.trim();
+  if (!category) { toast('Please select a category.', 'error'); return; }
+  if (!question) { toast('Please enter a question.', 'error'); return; }
+  if (!answer)   { toast('Please enter an answer.', 'error'); return; }
+  const btn = document.getElementById('faq-submit-btn');
+  const status = document.getElementById('faq-status');
+  btn.disabled = true; btn.textContent = 'Saving...';
+  status.style.cssText = 'display:block;background:var(--info-light);color:#60a5fa;padding:10px;border-radius:8px;font-size:13px';
+  status.textContent = 'Saving and vectorizing FAQ entry...';
+  try {
+    const data = await api('POST', '/api/admin/faqs', { category, question, answer });
+    status.style.cssText = 'display:block;background:rgba(35,134,54,.15);color:var(--success-text);padding:10px;border-radius:8px;font-size:13px';
+    status.textContent = 'FAQ "' + data.faq_id + '" created and ingested (' + data.chunks_updated + ' chunks updated).';
+    toast('FAQ added: ' + data.faq_id, 'success');
+    setTimeout(() => { closeModal('faq-modal'); refreshFaqs(); }, 1200);
+  } catch (ex) {
+    status.style.cssText = 'display:block;background:var(--danger-light);color:#f87171;padding:10px;border-radius:8px;font-size:13px';
+    status.textContent = 'Error: ' + ex.message;
+    toast('Failed to add FAQ: ' + ex.message, 'error');
+    btn.disabled = false; btn.textContent = 'Save & Vectorize';
+  }
+}
+
+function confirmDeleteFaq(faqId, category) {
+  setText('confirm-message', 'Delete FAQ entry "' + faqId + '" from category "' + category + '"? The FAQ file will be updated and the vector index refreshed.');
+  document.getElementById('confirm-ok-btn').onclick = () => { closeModal('confirm-modal'); deleteFaq(faqId, category); };
+  document.getElementById('confirm-modal').style.display = 'flex';
+}
+
+async function deleteFaq(faqId, category) {
+  try {
+    const data = await api('DELETE', '/api/admin/faqs/' + encodeURIComponent(faqId) + '?category=' + encodeURIComponent(category));
+    toast('FAQ "' + faqId + '" deleted. ' + data.remaining + ' entries remain.', 'success');
+    refreshFaqs();
+  } catch (ex) { toast('Delete FAQ failed: ' + ex.message, 'error'); }
+}
+
+// ── Analytics Tab
+function setAnalyticsDateFilter(days) {
+  analyticsDaysFilter = days;
+  document.querySelectorAll('#analytics-date-pills .status-pill').forEach(btn => btn.classList.remove('active'));
+  const id = days === 30 ? 'pill-date-30' : days === 7 ? 'pill-date-7' : days === 1 ? 'pill-date-1' : 'pill-date-all';
+  const btn = document.getElementById(id);
+  if (btn) btn.classList.add('active');
+
+  const infoEl = document.getElementById('analytics-filter-info');
+  if (infoEl) {
+    infoEl.textContent = days === 1 ? 'Showing today\'s telemetry' : days ? 'Showing last ' + days + ' days telemetry' : 'Showing all-time telemetry';
+  }
+
+  const subLabel = days === 1 ? 'Today' : days ? 'Last ' + days + ' days' : 'All time';
+  setText('an-total-sub', subLabel);
+  setText('an-esc-sub', subLabel);
+  setText('an-high-sub', subLabel);
+  setText('an-ar-sub', subLabel);
+
+  refreshAnalytics();
+}
+
+async function refreshAnalytics() {
+  try {
+    const url = '/api/admin/analytics' + (analyticsDaysFilter ? '?days=' + analyticsDaysFilter : '');
+    const data = await api('GET', url);
+    setText('an-total', (data.total_queries || 0).toLocaleString());
+    setText('an-escalation', (data.escalation_rate_percent || 0) + '%');
+    const totalQ = data.total_queries || 1;
+    const highQ = (data.confidence_breakdown || {}).high || 0;
+    setText('an-high', Math.round(highQ / totalQ * 100) + '%');
+    setText('an-autoresolved', (data.auto_resolved_count || 0).toLocaleString());
+
+    const gapsEl = document.getElementById('knowledge-gaps-list');
+    const gaps = data.knowledge_gaps || [];
+    latestKnowledgeGaps = gaps;
+    gapsEl.innerHTML = gaps.length ? gaps.map((g, i) =>
+      '<div class="gap-item" onclick="openGapModal(' + i + ')" title="Click to view full RMS query telemetry summary"><div class="gap-number">' + (i+1) + '</div><div>' +
+      '<div class="gap-query">' + esc(g.query || '--') + '</div>' +
+      '<div class="gap-conf">Confidence: ' + (g.confidence || '--') + ' &middot; ' + (g.timestamp ? new Date(g.timestamp).toLocaleDateString('en-IN') : '') + ' &middot; <span style="color:var(--accent-hover);font-weight:600">View Summary &rarr;</span></div>' +
+      '</div></div>'
+    ).join('') : '<div class="empty-state" style="padding:24px"><div class="empty-state-icon">&#9989;</div><h4>No gaps detected</h4><p>All queries answered with high or medium confidence.</p></div>';
+
+    const sourcesEl = document.getElementById('top-sources-list');
+    const sources = data.top_sources_cited || [];
+    const max = (sources[0] || {}).count || 1;
+    sourcesEl.innerHTML = sources.length ? sources.map(s =>
+      '<div style="margin-bottom:12px"><div style="display:flex;justify-content:space-between;font-size:12.5px;margin-bottom:4px">' +
+      '<span style="color:var(--text-primary);font-weight:500">' + esc(s.doc) + '</span>' +
+      '<span style="color:var(--text-muted)">' + s.count + '</span></div>' +
+      '<div class="progress-bar-outer"><div class="progress-bar-inner" style="width:' + Math.round(s.count/max*100) + '%"></div></div></div>'
+    ).join('') : '<div style="padding:16px;color:var(--text-muted);font-size:13px">No sources cited yet.</div>';
+
+    const arTbody = document.getElementById('autoresolved-tbody');
+    const arRecords = data.auto_resolved_recent || [];
+    arTbody.innerHTML = arRecords.length ? arRecords.map(r =>
+      '<tr><td><code style="font-size:11.5px;color:var(--accent-hover)">' + esc(r.resolution_id) + '</code></td>' +
+      '<td style="font-size:12.5px">' + esc(r.student_id || '--') + '</td>' +
+      '<td style="font-size:12.5px">' + esc((r.subject || '').slice(0,50)) + ((r.subject||'').length>50?'...':'') + '</td>' +
+      '<td style="font-size:11.5px;color:var(--text-muted)">' + esc(r.category_path || 'General') + '</td>' +
+      '<td style="font-size:11.5px;color:var(--text-faint)">' + (r.timestamp ? new Date(r.timestamp).toLocaleDateString('en-IN') : '--') + '</td>' +
+      '<td><span class="badge ' + (r.confidence==='high'?'badge-success':r.confidence==='medium'?'badge-warning':'badge-danger') + '">' + (r.confidence||'--') + '</span></td></tr>'
+    ).join('') : '<tr><td colspan="6"><div class="empty-state" style="padding:20px"><div class="empty-state-icon">&#128235;</div><h4>No auto-resolved records yet</h4></div></td></tr>';
+
+    renderTrendChart(data.daily_trends || []);
+
+  } catch (ex) { toast('Could not load analytics: ' + ex.message, 'error'); }
+}
+
+function renderTrendChart(dailyTrends) {
+  const canvas = document.getElementById('confidence-trend-canvas');
+  const container = document.getElementById('trend-chart-container');
+  const empty = document.getElementById('trend-chart-empty');
+  if (!canvas || !container) return;
+
+  if (!dailyTrends || !dailyTrends.length) {
+    container.style.display = 'none';
+    if (empty) empty.style.display = 'block';
+    return;
+  }
+  container.style.display = 'block';
+  if (empty) empty.style.display = 'none';
+
+  const dpr = window.devicePixelRatio || 1;
+  const width = container.clientWidth || 600;
+  const height = 170;
+
+  canvas.width = width * dpr;
+  canvas.height = height * dpr;
+  const ctx = canvas.getContext('2d');
+  ctx.scale(dpr, dpr);
+  ctx.clearRect(0, 0, width, height);
+
+  const maxTotal = Math.max(...dailyTrends.map(d => d.total), 4);
+  const paddingBottom = 26;
+  const paddingTop = 14;
+  const chartHeight = height - paddingBottom - paddingTop;
+  const barCount = dailyTrends.length;
+  const spacing = Math.max(28, (width - 40) / barCount);
+  const barWidth = Math.min(28, spacing * 0.65);
+
+  // Background subtle guide lines
+  ctx.strokeStyle = 'rgba(255,255,255,0.06)';
+  ctx.lineWidth = 1;
+  [0, 0.5, 1].forEach(ratio => {
+    const y = paddingTop + chartHeight * (1 - ratio);
+    ctx.beginPath();
+    ctx.moveTo(15, y);
+    ctx.lineTo(width - 15, y);
+    ctx.stroke();
+  });
+
+  dailyTrends.forEach((day, i) => {
+    const x = 20 + i * spacing + (spacing - barWidth) / 2;
+    if (x + barWidth > width) return;
+
+    const highH = (day.high / maxTotal) * chartHeight;
+    const medH  = (day.medium / maxTotal) * chartHeight;
+    const lowH  = (day.low / maxTotal) * chartHeight;
+
+    let curY = paddingTop + chartHeight;
+
+    // High bar (green)
+    if (highH > 0) {
+      curY -= highH;
+      ctx.fillStyle = '#238636';
+      ctx.fillRect(x, curY, barWidth, highH);
+    }
+    // Medium bar (yellow)
+    if (medH > 0) {
+      curY -= medH;
+      ctx.fillStyle = '#d97706';
+      ctx.fillRect(x, curY, barWidth, medH);
+    }
+    // Low bar (red)
+    if (lowH > 0) {
+      curY -= lowH;
+      ctx.fillStyle = '#da3633';
+      ctx.fillRect(x, curY, barWidth, lowH);
+    }
+
+    // Total text above bar
+    ctx.fillStyle = '#8b949e';
+    ctx.font = '10px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(day.total, x + barWidth / 2, curY - 3);
+
+    // Date label
+    const parts = day.date.split('-');
+    const label = parts.length === 3 ? parts[2] + '/' + parts[1] : day.date;
+    ctx.fillStyle = '#8b949e';
+    ctx.fillText(label, x + barWidth / 2, height - 8);
+  });
+}
+
+function openGapModal(index) {
+  const item = latestKnowledgeGaps[index];
+  if (!item) return;
+  setText('gap-modal-query', item.query || '—');
+  const confEl = document.getElementById('gap-modal-conf');
+  const conf = (item.confidence || 'low').toLowerCase();
+  confEl.className = 'stat-value ' + (conf === 'low' ? 'danger' : 'warning');
+  confEl.textContent = conf.toUpperCase();
+
+  const escEl = document.getElementById('gap-modal-escalate');
+  const escalated = item.escalate || conf === 'low';
+  escEl.className = 'stat-value ' + (escalated ? 'danger' : 'success');
+  escEl.textContent = escalated ? 'YES (Triggered)' : 'NO';
+
+  setText('gap-modal-time', (item.response_time_ms || 0) + ' ms');
+  setText('gap-modal-ts', item.timestamp ? new Date(item.timestamp).toLocaleString('en-IN') : '—');
+
+  const sourcesEl = document.getElementById('gap-modal-sources');
+  const sources = item.sources || [];
+  if (sources.length > 0) {
+    sourcesEl.innerHTML = sources.map(s => '<div>• ' + esc(s) + '</div>').join('');
+  } else {
+    sourcesEl.innerHTML = '<span style="color:#f87171;font-weight:600">⚠ 0 sources retrieved (No matching policy document found in vector database)</span>';
+  }
+
+  // Render Partial Clues & Retrieved Snippets
+  const snippetsEl = document.getElementById('gap-modal-snippets');
+  const snippets = item.retrieved_snippets || [];
+  if (snippets.length > 0) {
+    snippetsEl.innerHTML = snippets.map(s =>
+      '<div style="background:var(--bg-hover);border-left:3px solid var(--accent);padding:8px 12px;border-radius:4px;color:var(--text-primary);font-family:monospace;font-size:11.5px;line-height:1.4">' + esc(s) + '</div>'
+    ).join('');
+  } else {
+    snippetsEl.innerHTML = '<span style="color:var(--text-faint);font-size:12px">No candidate document chunks matched this query in the vector store.</span>';
+  }
+
+  document.getElementById('gap-add-faq-btn').onclick = () => {
+    closeModal('gap-modal');
+    openFaqModal();
+    const qInput = document.getElementById('faq-question');
+    if (qInput) qInput.value = item.query || '';
+  };
+
+  document.getElementById('gap-modal').style.display = 'flex';
+}
+
+// ── Re-Vectorize All
+function confirmReindexAll() {
+  setText('confirm-message', 'Re-Vectorize ALL documents in the Knowledge Base? This will re-parse layout and re-generate sentence embeddings for all files in documents/ using ChromaDB. This may take 20–45 seconds.');
+  document.getElementById('confirm-ok-btn').onclick = () => {
+    closeModal('confirm-modal');
+    startReindexAll();
+  };
+  document.getElementById('confirm-modal').style.display = 'flex';
+}
+
+async function startReindexAll() {
+  document.getElementById('reindex-spinner').style.display = 'block';
+  document.getElementById('reindex-status-title').textContent = 'Re-Vectorizing Knowledge Base...';
+  document.getElementById('reindex-status-desc').style.display = 'block';
+  document.getElementById('reindex-result-box').style.display = 'none';
+  document.getElementById('reindex-modal-footer').style.display = 'none';
+  document.getElementById('reindex-modal').style.display = 'flex';
+
+  try {
+    const data = await api('POST', '/api/admin/documents/reindex-all');
+    document.getElementById('reindex-spinner').style.display = 'none';
+    document.getElementById('reindex-status-title').textContent = '✓ Re-Vectorization Complete!';
+    document.getElementById('reindex-status-desc').style.display = 'none';
+
+    const resBox = document.getElementById('reindex-result-box');
+    resBox.style.display = 'block';
+    resBox.innerHTML =
+      '<div style="background:rgba(35,134,54,.15);border:1px solid rgba(63,185,80,.4);border-radius:8px;padding:12px 14px;color:var(--success-text);font-size:13px">' +
+        '<strong>' + data.total_files + ' files</strong> processed successfully.<br/>' +
+        '<strong>' + data.total_chunks + ' total vector chunks</strong> generated and indexed in ChromaDB.' +
+      '</div>';
+    document.getElementById('reindex-modal-footer').style.display = 'flex';
+    toast('Re-indexed ' + data.total_files + ' files (' + data.total_chunks + ' chunks)', 'success');
+  } catch (ex) {
+    document.getElementById('reindex-spinner').style.display = 'none';
+    document.getElementById('reindex-status-title').textContent = 'Error During Re-indexing';
+    document.getElementById('reindex-status-desc').textContent = ex.message;
+    document.getElementById('reindex-modal-footer').style.display = 'flex';
+    toast('Re-index failed: ' + ex.message, 'error');
+  }
+}
+
+// ── Category Management
+async function openCategoryModal() {
+  document.getElementById('new-category-input').value = '';
+  document.getElementById('category-modal').style.display = 'flex';
+  await refreshCategoryModal();
+}
+
+async function refreshCategoryModal() {
+  const tbody = document.getElementById('category-modal-tbody');
+  tbody.innerHTML = '<tr><td colspan="4"><div class="loading-row"><span class="spinner"></span>&nbsp;Loading categories...</div></td></tr>';
+  try {
+    const data = await api('GET', '/api/admin/categories');
+    const cats = data.categories || [];
+    if (!cats.length) {
+      tbody.innerHTML = '<tr><td colspan="4" style="text-align:center;padding:16px;color:var(--text-muted)">No category folders found.</td></tr>';
+      return;
+    }
+    tbody.innerHTML = cats.map(c =>
+      '<tr>' +
+      '<td style="font-weight:600;color:var(--text-primary)">📁 ' + esc(c.name) + '</td>' +
+      '<td>' + c.doc_count + ' doc' + (c.doc_count === 1 ? '' : 's') + ' (' + fmtBytes(c.total_size_bytes) + ')</td>' +
+      '<td><span class="chunk-pill">' + c.total_chunks + '</span></td>' +
+      '<td style="white-space:nowrap">' +
+        '<button class="btn btn-ghost btn-sm" data-name="' + esc(c.name) + '" onclick="promptRenameCategory(this.dataset.name)">✏️ Rename</button> ' +
+        '<button class="btn btn-danger btn-sm" data-name="' + esc(c.name) + '" data-count="' + c.doc_count + '" onclick="confirmDeleteCategory(this.dataset.name, parseInt(this.dataset.count))">🗑️ Delete</button>' +
+      '</td>' +
+      '</tr>'
+    ).join('');
+  } catch (ex) {
+    tbody.innerHTML = '<tr><td colspan="4" style="color:#f87171;padding:16px">Error: ' + esc(ex.message) + '</td></tr>';
+  }
+}
+
+async function submitCreateCategory() {
+  const input = document.getElementById('new-category-input');
+  const name = (input.value || '').trim();
+  if (!name) { toast('Please enter a category name.', 'error'); return; }
+  try {
+    await api('POST', '/api/admin/categories', { name });
+    toast('Category "' + name + '" created.', 'success');
+    input.value = '';
+    await refreshCategoryModal();
+    await refreshDocuments();
+  } catch (ex) {
+    toast('Create category failed: ' + ex.message, 'error');
+  }
+}
+
+function promptRenameCategory(oldName) {
+  const newName = prompt('Enter new name for category "' + oldName + '":', oldName);
+  if (!newName || newName.trim() === oldName) return;
+  renameCategory(oldName, newName.trim());
+}
+
+async function renameCategory(oldName, newName) {
+  try {
+    await api('PUT', '/api/admin/categories/' + encodeURIComponent(oldName), { new_name: newName });
+    toast('Category renamed to "' + newName + '".', 'success');
+    await refreshCategoryModal();
+    await refreshDocuments();
+  } catch (ex) {
+    toast('Rename category failed: ' + ex.message, 'error');
+  }
+}
+
+function confirmDeleteCategory(name, docCount) {
+  if (docCount > 0) {
+    setText('confirm-message', 'Category "' + name + '" contains ' + docCount + ' document(s). Are you sure you want to FORCE DELETE this category? All files on disk and vector chunks in ChromaDB will be permanently erased!');
+    document.getElementById('confirm-ok-btn').onclick = () => {
+      closeModal('confirm-modal');
+      deleteCategory(name, true);
+    };
+  } else {
+    setText('confirm-message', 'Delete empty category "' + name + '"?');
+    document.getElementById('confirm-ok-btn').onclick = () => {
+      closeModal('confirm-modal');
+      deleteCategory(name, false);
+    };
+  }
+  document.getElementById('confirm-modal').style.display = 'flex';
+}
+
+async function deleteCategory(name, force) {
+  try {
+    await api('DELETE', '/api/admin/categories/' + encodeURIComponent(name) + (force ? '?force=true' : ''));
+    toast('Category "' + name + '" deleted.', 'success');
+    await refreshCategoryModal();
+    await refreshDocuments();
+  } catch (ex) {
+    toast('Delete category failed: ' + ex.message, 'error');
+  }
+}
+
+// ── Audit Tab
+async function refreshAudit() {
+  const container = document.getElementById('audit-log-list');
+  container.innerHTML = '<div class="loading-row"><span class="spinner"></span>&nbsp;Loading audit log...</div>';
+  try {
+    const data = await api('GET', '/api/admin/analytics');
+    const entries = data.admin_audit_recent || [];
+    if (!entries.length) {
+      container.innerHTML = '<div class="empty-state"><div class="empty-state-icon">&#128203;</div><h4>No admin actions recorded yet</h4><p>Upload, delete, and FAQ operations will appear here.</p></div>';
+      return;
+    }
+    const actionMeta = {
+      upload:     { icon:'&#8679;', label:'Uploaded' },
+      delete:     { icon:'&#128465;', label:'Deleted' },
+      replace:    { icon:'&#9851;', label:'Replaced' },
+      faq_add:    { icon:'&#128221;', label:'FAQ Added' },
+      faq_delete: { icon:'&#9986;', label:'FAQ Deleted' },
+    };
+    container.innerHTML = entries.map(e => {
+      const meta = actionMeta[e.action] || { icon:'&#9881;', label: e.action };
+      const ts = e.timestamp ? new Date(e.timestamp).toLocaleString('en-IN', {day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'}) : '--';
+      let detail = '';
+      if (e.filename) detail += '<strong>' + esc(e.filename) + '</strong>';
+      if (e.category) detail += ' in <strong>' + esc(e.category) + '</strong>';
+      if (e.faq_id)   detail += '<strong>' + esc(e.faq_id) + '</strong>';
+      if (e.chunks_added)   detail += ' &middot; +' + e.chunks_added + ' chunks';
+      if (e.chunks_deleted) detail += ' &middot; -' + e.chunks_deleted + ' chunks';
+      if (e.chunks_updated !== undefined) detail += ' &middot; ' + e.chunks_updated + ' chunks updated';
+      if (e.question) detail += ' &middot; Q: "' + esc(e.question.slice(0,60)) + '..."';
+      return '<div class="audit-item">' +
+        '<div class="audit-time">' + ts + '</div>' +
+        '<div class="audit-action-icon">' + meta.icon + '</div>' +
+        '<div class="audit-detail"><strong>' + meta.label + ':</strong> ' + detail + '</div>' +
+        '</div>';
+    }).join('');
+  } catch (ex) {
+    container.innerHTML = '<div style="color:#f87171;padding:16px">Error: ' + esc(ex.message) + '</div>';
+  }
+}
+
+// ── Server Restart
+function confirmRestartServer() {
+  setText('confirm-message', 'Restart the backend server process? The API will reload all Python code and reconnect automatically in 3–5 seconds.');
+  document.getElementById('confirm-ok-btn').onclick = () => {
+    closeModal('confirm-modal');
+    triggerServerRestart();
+  };
+  document.getElementById('confirm-modal').style.display = 'flex';
+}
+
+async function triggerServerRestart() {
+  const overlay = document.getElementById('restart-overlay');
+  const countdownEl = document.getElementById('restart-countdown');
+  const statusEl = document.getElementById('restart-status-msg');
+  overlay.style.display = 'flex';
+
+  try {
+    await api('POST', '/api/admin/restart');
+  } catch (ex) {
+    // Expected if process terminates immediately
+  }
+
+  let count = 4;
+  countdownEl.textContent = count;
+  const timer = setInterval(() => {
+    count--;
+    if (count > 0) {
+      countdownEl.textContent = count;
+    } else {
+      clearInterval(timer);
+      statusEl.innerHTML = 'Connecting to server...';
+      pollServerOnline();
+    }
+  }, 1000);
+}
+
+function pollServerOnline() {
+  const statusEl = document.getElementById('restart-status-msg');
+  let attempts = 0;
+  const pollInterval = setInterval(async () => {
+    attempts++;
+    try {
+      const token = ADMIN_JWT || ADMIN_KEY;
+      const resp = await fetch('/api/admin/ping', {
+        headers: { 'X-Admin-Key': token, 'Authorization': 'Bearer ' + token }
+      });
+      if (resp.ok) {
+        clearInterval(pollInterval);
+        statusEl.innerHTML = '<span style="color:var(--success-text);font-weight:600">&#10003; Server is online! Reloading...</span>';
+        setTimeout(() => { window.location.reload(); }, 600);
+      }
+    } catch (e) {
+      if (attempts > 20) {
+        clearInterval(pollInterval);
+        statusEl.innerHTML = '<span style="color:#f87171">Server restart took too long. Please refresh the page manually.</span>';
+      }
+    }
+  }, 1000);
+}
+
+// ── Utilities
+function closeModal(id) { document.getElementById(id).style.display = 'none'; }
+function setText(id, val) { const el = document.getElementById(id); if (el) el.textContent = String(val); }
+function esc(str) {
+  return String(str || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+function fmtBytes(b) {
+  if (!b) return '--';
+  if (b < 1024) return b + ' B';
+  if (b < 1048576) return (b/1024).toFixed(1) + ' KB';
+  return (b/1048576).toFixed(2) + ' MB';
+}
+function toast(message, type='info') {
+  const container = document.getElementById('toast-container');
+  const icons = { success:'&#10003;', error:'&#10007;', info:'&#9432;' };
+  const el = document.createElement('div');
+  el.className = 'toast ' + type;
+  el.innerHTML = '<div class="toast-icon">' + (icons[type]||'&#9432;') + '</div><div class="toast-text">' + esc(message) + '</div>';
+  container.appendChild(el);
+  setTimeout(() => { el.style.opacity='0'; el.style.transition='opacity .4s'; setTimeout(()=>el.remove(),400); }, 4000);
+}
+
+// ── Floating Chatbot (Admin Portal)
+let adminChatSessionId = 'admin_chat_' + Math.random().toString(36).substring(2, 9);
+let adminChatLoading = false;
+
+function toggleAdminChat() {
+  const win = document.getElementById('admin-chat-window');
+  const trigger = document.getElementById('admin-chat-trigger');
+  if (!win) return;
+  const isHidden = win.style.display === 'none';
+  win.style.display = isHidden ? 'flex' : 'none';
+  if (trigger) trigger.style.display = isHidden ? 'none' : 'flex';
+  if (isHidden) {
+    const input = document.getElementById('admin-chat-input');
+    if (input) setTimeout(() => input.focus(), 100);
+  }
+}
+
+function clearAdminChat() {
+  const container = document.getElementById('admin-chat-messages');
+  if (!container) return;
+  container.innerHTML =
+    '<div class="chat-msg chat-msg-bot">' +
+      '<div class="chat-bubble-bot">Chat cleared! Ask any question to test the policy answers.</div>' +
+    '</div>';
+}
+
+function handleAdminChatKey(e) {
+  if (e.key === 'Enter' && !e.shiftKey) {
+    e.preventDefault();
+    sendAdminChatMessage();
+  }
+}
+
+function sendAdminChatQuick(text) {
+  const input = document.getElementById('admin-chat-input');
+  if (input) input.value = text;
+  sendAdminChatMessage();
+}
+
+async function sendAdminChatMessage() {
+  const input = document.getElementById('admin-chat-input');
+  const container = document.getElementById('admin-chat-messages');
+  const text = (input ? input.value : '').trim();
+  if (!text || adminChatLoading) return;
+
+  const sug = document.getElementById('admin-chat-suggestions');
+  if (sug) sug.style.display = 'none';
+
+  input.value = '';
+  const now = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+
+  container.innerHTML +=
+    '<div class="chat-msg chat-msg-user">' +
+      '<div class="chat-bubble-user">' + esc(text) + '</div>' +
+      '<div class="chat-msg-meta">' + now + '</div>' +
+    '</div>';
+
+  const typingId = 'typing_' + Date.now();
+  container.innerHTML +=
+    '<div class="chat-msg chat-msg-bot" id="' + typingId + '">' +
+      '<div class="chat-typing">' +
+        '<span class="chat-typing-dot"></span><span class="chat-typing-dot"></span><span class="chat-typing-dot"></span>' +
+      '</div>' +
+    '</div>';
+
+  container.scrollTop = container.scrollHeight;
+  adminChatLoading = true;
+
+  try {
+    const resp = await fetch('/api/chat', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ session_id: adminChatSessionId, message: text })
+    });
+
+    const typingEl = document.getElementById(typingId);
+    if (typingEl) typingEl.remove();
+
+    if (!resp.ok) throw new Error('Status ' + resp.status);
+    const data = await resp.json();
+
+    const conf = (data.confidence || 'medium').toLowerCase();
+    const confBadge =
+      conf === 'high' ? '<span class="chat-badge chat-badge-high">&#10003; High Confidence</span>' :
+      conf === 'medium' ? '<span class="chat-badge chat-badge-medium">&#9888; Medium</span>' :
+      '<span class="chat-badge chat-badge-low">&#9888; Low Confidence</span>';
+
+    const sources = data.sources || [];
+    let sourcesHtml = '';
+    if (sources.length > 0) {
+      sourcesHtml = '<div class="chat-sources-box"><strong>Sources:</strong><br/>' +
+        sources.map(s => '<span class="chat-sources-tag">&#128204; ' + esc(s) + '</span>').join('') +
+      '</div>';
+    }
+
+    container.innerHTML +=
+      '<div class="chat-msg chat-msg-bot">' +
+        '<div class="chat-bubble-bot">' +
+          confBadge +
+          '<div style="white-space:pre-line">' + esc(data.answer || '') + '</div>' +
+          sourcesHtml +
+        '</div>' +
+        '<div class="chat-msg-meta">' + now + '</div>' +
+      '</div>';
+
+  } catch (ex) {
+    const typingEl = document.getElementById(typingId);
+    if (typingEl) typingEl.remove();
+    container.innerHTML +=
+      '<div class="chat-msg chat-msg-bot">' +
+        '<div class="chat-bubble-bot" style="color:#f87171">&#10005; Error: ' + esc(ex.message) + '</div>' +
+      '</div>';
+  } finally {
+    adminChatLoading = false;
+    container.scrollTop = container.scrollHeight;
+  }
+}
+</script>
+</body>
+</html>

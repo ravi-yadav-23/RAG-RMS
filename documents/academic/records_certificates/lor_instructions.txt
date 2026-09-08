@@ -1,0 +1,19 @@
+Letter of Recommendation (LOR) — Application Instructions
+Source: UMS Academic Portal | Category: Records and Certificates
+
+1. Faculty Details:
+To apply for an LOR, students must select the faculty members from whom they wish to request the letter (minimum 1 and maximum 5).
+
+2. Mode of Collection:
+Once the LOR is prepared, it can be collected as per your chosen mode. Choose the mode of collection as offline or online within this interface while applying for LOR.
+  - Offline collection: Visit Block 32, Room No. 101, Window No. 2.
+  - Online collection: Download it from the link under the Application Status Tab in UMS.
+
+3. Status Updates:
+After submitting the LOR request, you will receive status updates via 'My Messages' on UMS.
+
+4. Queries & Issues:
+For any queries or issues related to the LOR, log a request on RMS using the following path:
+  UMS Navigation --> Relationship Management System --> Log Request
+  Master Category: Records and Certificates
+  Sub Category: Letter of Recommendation (LOR)

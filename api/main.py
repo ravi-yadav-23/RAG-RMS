@@ -42,6 +42,7 @@ import config
 from api.routes.chat import router as chat_router
 from api.routes.ingest import router as ingest_router
 from api.routes.classify import router as classify_router  # Stage 2: RMS Pre-Filing Assistant
+from api.routes.admin import router as admin_router         # Admin Portal
 from api.models import HealthResponse
 from api.session import session_store
 from rag.retriever import get_db_stats
@@ -60,6 +61,19 @@ async def lifespan(app: FastAPI):
         logger.info("[CONFIG] Configuration validated successfully.")
     except ValueError as e:
         logger.warning("[CONFIG] Warning: %s", e)
+
+    # Validate RMS Taxonomy
+    try:
+        from rag.classifier import get_full_taxonomy
+        tax = get_full_taxonomy()
+        cat_types = tax.get("category_types", [])
+        if not cat_types:
+            logger.error("[STARTUP] CRITICAL: RMS Taxonomy in data.json is EMPTY! Category routing will fail.")
+        else:
+            total_cats = sum(len(mc.get("categories", [])) for ct in cat_types for mc in ct.get("master_categories", []))
+            logger.info("[STARTUP] RMS Taxonomy loaded: %d category types, %d categories mapped.", len(cat_types), total_cats)
+    except Exception as exc:
+        logger.error("[STARTUP] Error validating RMS taxonomy: %s", exc)
 
     # Verify Gemini connectivity
     if config.GEMINI_API_KEY and config.GEMINI_API_KEY != "your_gemini_api_key_here":
@@ -137,7 +151,7 @@ app.add_middleware(
     CORSMiddleware,
     allow_origins=config.ALLOWED_ORIGINS,
     allow_credentials=True,
-    allow_methods=["GET", "POST", "DELETE"],
+    allow_methods=["GET", "POST", "PUT", "DELETE"],
     allow_headers=["Content-Type", "X-Admin-Key", "X-Student-Id"],
 )
 
@@ -148,8 +162,9 @@ app.add_middleware(
 app.include_router(chat_router)
 app.include_router(ingest_router)
 app.include_router(classify_router)  # Stage 2: POST /api/rms/preflight + GET /api/rms/taxonomy
+app.include_router(admin_router)     # Admin Portal: /api/admin/*
 
-# Serve the frontend UI at /
+# Serve the student-facing frontend UI at /
 frontend_dir = Path(__file__).resolve().parent.parent / "frontend"
 if frontend_dir.exists():
     app.mount("/static", StaticFiles(directory=str(frontend_dir)), name="static")
@@ -157,6 +172,15 @@ if frontend_dir.exists():
     @app.api_route("/", methods=["GET", "HEAD"], include_in_schema=False)
     async def serve_ui():
         return FileResponse(str(frontend_dir / "index.html"))
+
+# Serve the Admin Portal at /admin
+admin_frontend_dir = Path(__file__).resolve().parent.parent / "frontend" / "admin"
+if admin_frontend_dir.exists():
+    app.mount("/admin-static", StaticFiles(directory=str(admin_frontend_dir)), name="admin-static")
+
+    @app.api_route("/admin", methods=["GET", "HEAD"], include_in_schema=False)
+    async def serve_admin_ui():
+        return FileResponse(str(admin_frontend_dir / "index.html"))
 
 
 # ─────────────────────────────────────────────────────────────────────────────

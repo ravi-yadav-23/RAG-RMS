@@ -66,6 +66,7 @@ async def chat(request: Request, body: ChatRequest):
         escalate=result["escalate"],
         sources=result.get("sources", []),
         response_time_ms=duration_ms,
+        retrieved_snippets=result.get("retrieved_snippets", []),
     )
 
     logger.info("[%s] Completed query in %.1fms. Confidence: %s | Sources: %d", req_id, duration_ms, result["confidence"], len(result.get("sources", [])))
@@ -115,6 +116,7 @@ async def chat_stream(request: Request, body: ChatRequest):
             escalate=result["escalate"],
             sources=result.get("sources", []),
             response_time_ms=duration_ms,
+            retrieved_snippets=result.get("retrieved_snippets", []),
         )
 
         # Stream the answer in word chunks for immediate client-side rendering

@@ -89,3 +89,76 @@ class StatsResponse(BaseModel):
     total_chunks: int
     categories:   list[str]
     documents:    list[str]
+
+
+# ── Auto-Resolved AI Audit Record ─────────────────────────────────────────────
+
+class AutoResolveRecord(BaseModel):
+    resolution_id: str = Field(description="Unique resolution audit identifier e.g. AR-2026-789123")
+    timestamp:     str = Field(description="ISO timestamp when resolution occurred")
+    student_id:    str = Field(default="22BCS1014", description="Student registration ID")
+    student_name:  str = Field(default="Ravi Dahiya", description="Student full name")
+    category_path: str = Field(default="", description="Master Category > Category > Sub Category")
+    subject:       str = Field(description="Student's query subject")
+    description:   str = Field(default="", description="Student's detailed problem description")
+    ai_answer:     str = Field(description="Exact AI policy response text provided")
+    confidence:    str = Field(default="high", description="high | medium | low")
+    sources:       list[str] = Field(default_factory=list, description="Official policy documents cited")
+
+
+class AutoResolveRequest(BaseModel):
+    student_id:    Optional[str] = Field(default="22BCS1014", description="Student registration ID")
+    student_name:  Optional[str] = Field(default="Ravi Dahiya", description="Student full name")
+    category_path: Optional[str] = Field(default="", description="Category path")
+    subject:       str = Field(..., min_length=1, max_length=300, description="Query subject")
+    description:   Optional[str] = Field(default="", max_length=4000, description="Query description")
+    ai_answer:     str = Field(..., min_length=1, description="Exact AI response text")
+    confidence:    Optional[str] = Field(default="high", description="Confidence level")
+    sources:       Optional[list[str]] = Field(default_factory=list, description="Citations list")
+
+
+class AutoResolveResponse(BaseModel):
+    status:        str
+    resolution_id: str
+    record:        AutoResolveRecord
+
+
+# ── Admin Portal Models ───────────────────────────────────────────────────────
+
+class AdminPingResponse(BaseModel):
+    status:     str
+    message:    str
+    token:      Optional[str] = None
+    expires_in: Optional[int] = None
+
+
+class DocumentListItem(BaseModel):
+    filename:      str
+    category:      str
+    size_bytes:    int
+    last_modified: str
+    in_vector_db:  bool
+    chunk_count:   int
+
+
+class FAQEntry(BaseModel):
+    faq_id:     str   = Field(description="Auto-generated unique ID e.g. faq-academic-001")
+    category:   str
+    question:   str
+    answer:     str
+    created_at: str
+
+
+class FAQCreateRequest(BaseModel):
+    category: str  = Field(..., description="Category folder name e.g. 'academic', 'hostel', 'fees'")
+    question: str  = Field(..., min_length=5,  max_length=500)
+    answer:   str  = Field(..., min_length=10, max_length=4000)
+
+
+class CategoryCreateRequest(BaseModel):
+    name: str = Field(..., min_length=2, max_length=50, description="Category name")
+
+
+class CategoryRenameRequest(BaseModel):
+    new_name: str = Field(..., min_length=2, max_length=50, description="New category name")
+
