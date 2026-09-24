@@ -21,3 +21,11 @@ build/
 .venv/
 venv/
 evaluation/eval_results.json
+
+# Large model weights, checkpoints & vector store
+ml_classifier/models/
+*.safetensors
+*.pt
+*.pth
+*.bin
+vector_store/

@@ -12,7 +12,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Open+Sans:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
   
   <!-- Stylesheet -->
-  <link rel="stylesheet" href="/static/style.css?v=20260903_v4" />
+  <link rel="stylesheet" href="/static/style.css?v=20260924_v13" />
 
   <style>
     /* Instant Zero-Delay Preloader (Replaced automatically when React mounts) */
@@ -63,6 +63,381 @@
     @keyframes spinPreload {
       to { transform: rotate(360deg); }
     }
+
+    /* ── Today's Campus Notice Board — Modern Design System ────── */
+    .tab-count-badge-notice {
+      background: #ea580c !important;
+      color: #ffffff !important;
+      box-shadow: 0 0 8px rgba(234, 88, 12, 0.4) !important;
+    }
+
+    /* Step 1 Clean Quick Bar */
+    .notice-quick-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      background: #fff7ed;
+      border: 1px solid #fed7aa;
+      border-left: 5px solid #ea580c;
+      border-radius: 8px;
+      padding: 12px 18px;
+      margin-bottom: 22px;
+      box-shadow: 0 2px 8px rgba(234, 88, 12, 0.06);
+    }
+    .nqb-info {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 13px;
+      color: #9a3412;
+      line-height: 1.4;
+    }
+    .nqb-bell {
+      font-size: 20px;
+      line-height: 1;
+      flex-shrink: 0;
+    }
+    .nqb-btn {
+      background: #ea580c;
+      color: #ffffff;
+      border: none;
+      border-radius: 6px;
+      padding: 8px 18px;
+      font-size: 12.5px;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.15s ease;
+      box-shadow: 0 2px 6px rgba(234, 88, 12, 0.25);
+    }
+    .nqb-btn:hover {
+      background: #c2410c;
+      transform: translateY(-1px);
+    }
+
+    /* Real-time Match Interceptor Banner */
+    .notice-match-interceptor-banner {
+      display: flex;
+      gap: 14px;
+      background: #fef2f2;
+      border: 1.5px solid #ef4444;
+      border-radius: 10px;
+      padding: 16px 18px;
+      margin-top: 14px;
+      margin-bottom: 14px;
+      animation: slideDownFade 0.25s ease-out;
+    }
+    @keyframes slideDownFade {
+      from { opacity: 0; transform: translateY(-8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .nmi-icon {
+      font-size: 26px;
+      line-height: 1;
+      flex-shrink: 0;
+    }
+    .nmi-content {
+      flex: 1;
+    }
+    .nmi-heading {
+      font-size: 14px;
+      font-weight: 700;
+      color: #991b1b;
+      margin-bottom: 4px;
+    }
+    .nmi-desc {
+      font-size: 13px;
+      color: #7f1d1d;
+      line-height: 1.45;
+      margin-bottom: 8px;
+    }
+    .nmi-callout {
+      font-size: 12.5px;
+      color: #b91c1c;
+      background: #fee2e2;
+      border-left: 3px solid #dc2626;
+      padding: 8px 12px;
+      border-radius: 4px;
+      margin-bottom: 10px;
+    }
+    .btn-nmi-view {
+      background: #dc2626;
+      color: #ffffff;
+      border: none;
+      padding: 7px 16px;
+      font-size: 12px;
+      font-weight: 700;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+    .btn-nmi-view:hover {
+      background: #b91c1c;
+    }
+
+    /* Notice Board Page Container */
+    .notice-board-page {
+      padding: 4px 0;
+    }
+    .nb-header-row {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 20px;
+      padding-bottom: 16px;
+      border-bottom: 1px solid #e2e8f0;
+      flex-wrap: wrap;
+    }
+    .nb-header-left h3 {
+      font-size: 22px;
+      font-weight: 800;
+      color: #0f172a;
+      margin: 0 0 4px 0;
+      letter-spacing: -0.01em;
+    }
+    .nb-header-left p {
+      font-size: 13.5px;
+      color: #64748b;
+      margin: 0;
+    }
+    .nb-back-btn {
+      background: #f1f5f9;
+      color: #334155;
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      padding: 8px 18px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .nb-back-btn:hover {
+      background: #ea580c;
+      color: #ffffff;
+      border-color: #ea580c;
+    }
+
+    /* Notice Advisory Top Callout */
+    .nb-top-advisory {
+      display: flex;
+      align-items: flex-start;
+      gap: 14px;
+      background: #f5f3ff;
+      border: 1px solid #ddd6fe;
+      border-left: 5px solid #7c3aed;
+      border-radius: 10px;
+      padding: 14px 18px;
+      margin-bottom: 22px;
+    }
+    .nb-advisory-icon {
+      font-size: 26px;
+      line-height: 1;
+      flex-shrink: 0;
+    }
+    .nb-advisory-title {
+      font-size: 14px;
+      font-weight: 800;
+      color: #5b21b6;
+      margin-bottom: 3px;
+    }
+    .nb-advisory-desc {
+      font-size: 13px;
+      color: #6d28d9;
+      line-height: 1.45;
+    }
+
+    /* Category Filter Ribbon */
+    .nb-pills-ribbon {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 24px;
+    }
+    .nb-pill-btn {
+      background: #ffffff;
+      border: 1.5px solid #e2e8f0;
+      color: #475569;
+      font-size: 12.5px;
+      font-weight: 600;
+      padding: 7px 16px;
+      border-radius: 20px;
+      cursor: pointer;
+      transition: all 0.15s;
+      outline: none;
+    }
+    .nb-pill-btn:hover {
+      border-color: #cbd5e1;
+      background: #f8fafc;
+      color: #0f172a;
+    }
+    .nb-pill-btn.active {
+      background: #ea580c;
+      color: #ffffff;
+      border-color: #ea580c;
+      box-shadow: 0 2px 8px rgba(234, 88, 12, 0.25);
+    }
+
+    /* Individual Notice Cards */
+    .nb-cards-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+    .nb-card {
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 12px;
+      padding: 22px 24px;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+      transition: transform 0.15s, box-shadow 0.15s, border-color 0.15s;
+      position: relative;
+    }
+    .nb-card:hover {
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.07);
+      border-color: #cbd5e1;
+    }
+    .nb-card-urgent {
+      border-left: 6px solid #dc2626 !important;
+      background: linear-gradient(90deg, #fff5f5 0%, #ffffff 18%);
+    }
+    .nb-card-important {
+      border-left: 6px solid #f59e0b !important;
+      background: linear-gradient(90deg, #fffbeb 0%, #ffffff 18%);
+    }
+    .nb-card-info {
+      border-left: 6px solid #0284c7 !important;
+      background: linear-gradient(90deg, #f0f9ff 0%, #ffffff 18%);
+    }
+
+    .nb-badges-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 12px;
+      flex-wrap: wrap;
+    }
+    .nb-badges-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .nb-priority-badge {
+      font-size: 11px;
+      font-weight: 800;
+      padding: 4px 10px;
+      border-radius: 6px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+    .nb-priority-badge.urgent {
+      background: #fee2e2;
+      color: #b91c1c;
+      border: 1px solid #fca5a5;
+    }
+    .nb-priority-badge.important {
+      background: #fef3c7;
+      color: #b45309;
+      border: 1px solid #fde68a;
+    }
+    .nb-priority-badge.info {
+      background: #e0f2fe;
+      color: #0369a1;
+      border: 1px solid #bae6fd;
+    }
+    .nb-cat-tag {
+      font-size: 11.5px;
+      font-weight: 600;
+      color: #475569;
+      background: #f1f5f9;
+      border: 1px solid #e2e8f0;
+      padding: 4px 10px;
+      border-radius: 6px;
+    }
+    .nb-audience-tag {
+      font-size: 11.5px;
+      font-weight: 600;
+      color: #334155;
+      background: #e2e8f0;
+      padding: 4px 10px;
+      border-radius: 6px;
+    }
+    .nb-date-tag {
+      font-size: 12px;
+      color: #64748b;
+      font-weight: 500;
+    }
+
+    .nb-card-title {
+      font-size: 18px;
+      font-weight: 800;
+      color: #0f172a;
+      margin: 0 0 10px 0;
+      line-height: 1.35;
+    }
+    .nb-summary-box {
+      background: #fff7ed;
+      border: 1px solid #fed7aa;
+      border-radius: 8px;
+      padding: 10px 14px;
+      font-size: 13.5px;
+      font-weight: 600;
+      color: #9a3412;
+      line-height: 1.5;
+      margin-bottom: 12px;
+    }
+    .nb-content-body {
+      font-size: 13.5px;
+      color: #334155;
+      line-height: 1.65;
+      margin-bottom: 16px;
+      white-space: pre-wrap;
+    }
+
+    .nb-intercept-callout {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      background: #f5f3ff;
+      border: 1.5px solid #c4b5fd;
+      border-radius: 8px;
+      padding: 12px 16px;
+      margin-bottom: 14px;
+    }
+    .nb-callout-icon {
+      font-size: 22px;
+      flex-shrink: 0;
+    }
+    .nb-callout-text {
+      font-size: 13px;
+      color: #4c1d95;
+      line-height: 1.45;
+    }
+    .nb-callout-text strong {
+      color: #6d28d9;
+    }
+
+    .nb-card-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      font-size: 12px;
+      color: #64748b;
+      border-top: 1px solid #f1f5f9;
+      padding-top: 12px;
+      flex-wrap: wrap;
+    }
+    .nb-verified-tag {
+      color: #059669;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
   </style>
 
   <!-- React 18, ReactDOM & Babel -->
@@ -85,6 +460,6 @@
   </div>
 
   <!-- React Application Source -->
-  <script type="text/babel" src="/static/app.js?v=20260903_v3"></script>
+  <script type="text/babel" src="/static/app.js?v=20260924_v14"></script>
 </body>
 </html>

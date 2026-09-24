@@ -23,6 +23,7 @@ import logging
 import mimetypes
 import os
 import secrets
+import shutil
 import subprocess
 import sys
 import threading
@@ -39,9 +40,25 @@ from api.auth import require_admin_key, create_admin_token
 from api.limiter import limiter
 from api.models import (
     AdminPingResponse,
+    DocumentListItem,
+    DocumentMoveRequest,
+    DocumentRenameRequest,
     FAQCreateRequest,
+    FAQUpdateRequest,
+    FAQBatchImportRequest,
     CategoryCreateRequest,
     CategoryRenameRequest,
+    NoticeCreateRequest,
+    NoticeUpdateRequest,
+)
+from api.notices import (
+    get_notices,
+    get_notice,
+    create_notice,
+    update_notice,
+    delete_notice,
+    toggle_notice,
+    get_notices_stats,
 )
 
 logger = logging.getLogger(__name__)
@@ -490,7 +507,265 @@ async def reindex_all_documents(_: None = Depends(require_admin_key)):
     }
 
 
+def _safe_resolve(path_str: str, must_exist: bool = False, is_file: Optional[bool] = None) -> Path:
+    """Safely resolve a path relative to _DOCUMENTS_ROOT and ensure no directory traversal."""
+    cleaned = path_str.strip().strip("/\\")
+    target = (_DOCUMENTS_ROOT / cleaned).resolve()
+    try:
+        target.relative_to(_DOCUMENTS_ROOT.resolve())
+    except ValueError:
+        raise HTTPException(status_code=400, detail="Path escapes documents root.")
+    if must_exist and not target.exists():
+        raise HTTPException(status_code=404, detail=f"Path '{path_str}' not found.")
+    if is_file is True and target.exists() and not target.is_file():
+        raise HTTPException(status_code=400, detail=f"Path '{path_str}' is not a file.")
+    if is_file is False and target.exists() and not target.is_dir():
+        raise HTTPException(status_code=400, detail=f"Path '{path_str}' is not a directory.")
+    return target
+
+
+@router.post("/documents/move")
+async def move_document(
+    body: DocumentMoveRequest,
+    _: None = Depends(require_admin_key),
+):
+    """Move a document file to another folder and re-ingest with updated category."""
+    raw_source = body.source_path.strip()
+    raw_target = body.target_folder.strip()
+
+    source_file = None
+    try:
+        candidate = _safe_resolve(raw_source, must_exist=True, is_file=True)
+        source_file = candidate
+    except HTTPException:
+        source_file = _find_file(Path(raw_source).name)
+
+    if source_file is None or not source_file.is_file():
+        raise HTTPException(status_code=404, detail=f"Source document '{raw_source}' not found.")
+
+    if not raw_target:
+        target_dir = _DOCUMENTS_ROOT
+    else:
+        target_dir = _safe_resolve(raw_target, must_exist=True, is_file=False)
+
+    dest_file = target_dir / source_file.name
+
+    if source_file.resolve() == dest_file.resolve():
+        return {
+            "status": "noop",
+            "message": f"Document '{source_file.name}' is already in destination folder.",
+            "filename": source_file.name,
+            "category": target_dir.name if target_dir != _DOCUMENTS_ROOT else "general",
+        }
+
+    if dest_file.exists():
+        raise HTTPException(
+            status_code=409,
+            detail=f"A document named '{source_file.name}' already exists in folder '{target_dir.name}'."
+        )
+
+    old_category = source_file.parent.name
+    new_category = target_dir.name if target_dir != _DOCUMENTS_ROOT else "general"
+
+    # Remove old vector chunks
+    chunks_removed = _delete_from_vectordb(source_file.name)
+
+    # Move file on disk
+    try:
+        shutil.move(str(source_file), str(dest_file))
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"Failed to move file: {exc}")
+
+    # Re-ingest at new location
+    chunks_added = 0
+    if dest_file.suffix.lower() in SUPPORTED_EXTENSIONS:
+        try:
+            res = await asyncio.to_thread(_ingest_file_sync, str(dest_file))
+            chunks_added = res.get("chunks", 0)
+        except Exception as exc:
+            logger.warning("[ADMIN] Re-ingestion after move failed: %s", exc)
+
+    _log_audit("document_move", filename=dest_file.name, old_category=old_category,
+               new_category=new_category, chunks_updated=chunks_added)
+
+    return {
+        "status": "moved",
+        "filename": dest_file.name,
+        "old_category": old_category,
+        "new_category": new_category,
+        "chunks_removed": chunks_removed,
+        "chunks_added": chunks_added,
+    }
+
+
+@router.post("/documents/rename")
+async def rename_document(
+    body: DocumentRenameRequest,
+    _: None = Depends(require_admin_key),
+):
+    """Rename a document on disk and update its vector database entries."""
+    raw_source = body.source_path.strip()
+    raw_new_name = body.new_filename.strip()
+
+    if "/" in raw_new_name or "\\" in raw_new_name or ".." in raw_new_name:
+        raise HTTPException(status_code=400, detail="New filename must not contain directory separators or '..'.")
+
+    source_file = None
+    try:
+        candidate = _safe_resolve(raw_source, must_exist=True, is_file=True)
+        source_file = candidate
+    except HTTPException:
+        source_file = _find_file(Path(raw_source).name)
+
+    if source_file is None or not source_file.is_file():
+        raise HTTPException(status_code=404, detail=f"Source document '{raw_source}' not found.")
+
+    new_suffix = Path(raw_new_name).suffix.lower()
+    if new_suffix not in SUPPORTED_EXTENSIONS:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Unsupported file extension '{new_suffix}'. Supported: {', '.join(sorted(SUPPORTED_EXTENSIONS))}"
+        )
+
+    dest_file = source_file.parent / raw_new_name
+
+    if dest_file.resolve() == source_file.resolve():
+        return {"status": "noop", "filename": raw_new_name}
+
+    if dest_file.exists():
+        raise HTTPException(
+            status_code=409,
+            detail=f"A document named '{raw_new_name}' already exists in category '{source_file.parent.name}'."
+        )
+
+    old_name = source_file.name
+    category = source_file.parent.name
+
+    # Remove old vector chunks
+    chunks_removed = _delete_from_vectordb(old_name)
+
+    # Rename file on disk
+    try:
+        source_file.rename(dest_file)
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"Failed to rename file: {exc}")
+
+    # Re-ingest with new name
+    chunks_added = 0
+    try:
+        res = await asyncio.to_thread(_ingest_file_sync, str(dest_file))
+        chunks_added = res.get("chunks", 0)
+    except Exception as exc:
+        logger.warning("[ADMIN] Re-ingestion after rename failed: %s", exc)
+
+    _log_audit("document_rename", old_filename=old_name, new_filename=raw_new_name,
+               category=category, chunks_updated=chunks_added)
+
+    return {
+        "status": "renamed",
+        "old_filename": old_name,
+        "new_filename": raw_new_name,
+        "category": category,
+        "chunks_removed": chunks_removed,
+        "chunks_added": chunks_added,
+    }
+
+
 # ── Category Management ──────────────────────────────────────────────────────
+
+def _build_tree_node(path: Path, vector_counts: dict, rel_root: Path) -> dict:
+    """Recursively build a tree node for a folder or file."""
+    if path.is_dir():
+        children = []
+        for child in sorted(path.iterdir(), key=lambda x: (x.is_file(), x.name.lower())):
+            children.append(_build_tree_node(child, vector_counts, rel_root))
+        total_chunks = sum(
+            vector_counts.get(f.name, 0)
+            for f in path.rglob("*")
+            if f.is_file() and f.suffix.lower() in SUPPORTED_EXTENSIONS
+        )
+        file_count = sum(
+            1 for f in path.rglob("*")
+            if f.is_file() and f.suffix.lower() in SUPPORTED_EXTENSIONS
+        )
+        return {
+            "type": "folder",
+            "name": path.name,
+            "path": str(path.relative_to(rel_root)),
+            "children": children,
+            "file_count": file_count,
+            "total_chunks": total_chunks,
+        }
+    else:
+        stat = path.stat()
+        chunk_count = vector_counts.get(path.name, 0)
+        return {
+            "type": "file",
+            "name": path.name,
+            "path": str(path.relative_to(rel_root)),
+            "size_bytes": stat.st_size,
+            "last_modified": datetime.fromtimestamp(stat.st_mtime, tz=timezone.utc).strftime("%Y-%m-%d %H:%M"),
+            "in_vector_db": chunk_count > 0,
+            "chunk_count": chunk_count,
+            "supported": path.suffix.lower() in SUPPORTED_EXTENSIONS,
+        }
+
+
+@router.get("/filetree")
+async def get_file_tree(_: None = Depends(require_admin_key)):
+    """Return a full nested tree of all folders and files inside documents/ for the VS Code-style explorer."""
+    if not _DOCUMENTS_ROOT.exists():
+        return {"tree": [], "total_files": 0, "total_chunks": 0}
+
+    vector_counts = _get_vector_db_info()
+    tree = []
+    total_files = 0
+    total_chunks = 0
+
+    for item in sorted(_DOCUMENTS_ROOT.iterdir(), key=lambda x: (x.is_file(), x.name.lower())):
+        node = _build_tree_node(item, vector_counts, _DOCUMENTS_ROOT)
+        tree.append(node)
+        if node["type"] == "folder":
+            total_files += node["file_count"]
+            total_chunks += node["total_chunks"]
+        else:
+            total_files += 1
+            total_chunks += node.get("chunk_count", 0)
+
+    return {"tree": tree, "total_files": total_files, "total_chunks": total_chunks}
+
+
+@router.post("/folders")
+async def create_folder(
+    body: dict,
+    _: None = Depends(require_admin_key),
+):
+    """Create a folder or subfolder inside documents/. Body: {path: 'relative/path/to/folder'}"""
+    raw_path = (body.get("path") or "").strip().strip("/\\")
+    if not raw_path:
+        raise HTTPException(status_code=400, detail="Folder path is required.")
+
+    # Sanitize each segment
+    segments = []
+    for seg in raw_path.replace("\\", "/").split("/"):
+        seg = seg.strip()
+        safe = seg.lower().replace(" ", "_")
+        if not safe or not all(c.isalnum() or c in ("_", "-") for c in safe):
+            raise HTTPException(status_code=400, detail=f"Invalid folder name segment: '{seg}'")
+        segments.append(safe)
+
+    target = _DOCUMENTS_ROOT.joinpath(*segments).resolve()
+    # Path traversal guard
+    try:
+        target.relative_to(_DOCUMENTS_ROOT.resolve())
+    except ValueError:
+        raise HTTPException(status_code=400, detail="Folder path escapes documents root.")
+
+    target.mkdir(parents=True, exist_ok=True)
+    rel = str(target.relative_to(_DOCUMENTS_ROOT))
+    _log_audit("folder_create", path=rel)
+    return {"status": "created", "path": rel, "name": target.name}
+
 
 @router.get("/categories")
 async def list_categories_detail(_: None = Depends(require_admin_key)):
@@ -705,6 +980,106 @@ async def delete_faq(
             "remaining": len(updated), "chunks_updated": chunks_updated}
 
 
+@router.put("/faqs/{faq_id}")
+async def update_faq(
+    faq_id:   str,
+    body:     FAQUpdateRequest,
+    category: str = Query(..., description="Current category folder name"),
+    _: None = Depends(require_admin_key),
+):
+    """Update an existing FAQ entry by faq_id and re-ingest into ChromaDB."""
+    old_cat = category.strip()
+    new_cat = body.category.strip() if body.category else old_cat
+
+    entries = _read_faq_entries(old_cat)
+    found_idx = -1
+    for i, e in enumerate(entries):
+        if e.get("faq_id") == faq_id:
+            found_idx = i
+            break
+
+    if found_idx == -1:
+        raise HTTPException(status_code=404, detail=f"FAQ '{faq_id}' not found in category '{old_cat}'.")
+
+    entry = entries[found_idx]
+    entry["question"] = body.question.strip()
+    entry["answer"] = body.answer.strip()
+    entry["updated_at"] = datetime.now(timezone.utc).isoformat()
+
+    if new_cat.lower() != old_cat.lower():
+        _validate_category(new_cat)
+        entry["category"] = new_cat
+        entries.pop(found_idx)
+        _write_faq_entries(old_cat, entries)
+        await _reingest_faq_file(old_cat)
+
+        new_entries = _read_faq_entries(new_cat)
+        new_entries.append(entry)
+        _write_faq_entries(new_cat, new_entries)
+        chunks_updated = await _reingest_faq_file(new_cat)
+    else:
+        _write_faq_entries(old_cat, entries)
+        chunks_updated = await _reingest_faq_file(old_cat)
+
+    _log_audit("faq_update", faq_id=faq_id, category=new_cat, old_category=old_cat,
+               question=body.question[:100], chunks_updated=chunks_updated)
+
+    return {
+        "status": "updated",
+        "faq_id": faq_id,
+        "category": new_cat,
+        "chunks_updated": chunks_updated,
+        "entry": entry,
+    }
+
+
+@router.post("/faqs/batch")
+async def batch_import_faqs(
+    body: FAQBatchImportRequest,
+    _: None = Depends(require_admin_key),
+):
+    """Import multiple FAQs at once and re-ingest affected categories."""
+    added_count = 0
+    affected_categories = set()
+
+    for item in body.entries:
+        cat = item.category.strip()
+        if not cat:
+            continue
+        _validate_category(cat)
+        entries = _read_faq_entries(cat)
+        existing_ids = {e["faq_id"] for e in entries}
+        seq = len(entries) + 1
+        faq_id = f"faq-{cat.lower()}-{seq:03d}"
+        while faq_id in existing_ids:
+            seq += 1
+            faq_id = f"faq-{cat.lower()}-{seq:03d}"
+
+        new_entry = {
+            "faq_id": faq_id,
+            "category": cat.lower(),
+            "question": item.question.strip(),
+            "answer": item.answer.strip(),
+            "created_at": datetime.now(timezone.utc).isoformat(),
+        }
+        entries.append(new_entry)
+        _write_faq_entries(cat, entries)
+        affected_categories.add(cat)
+        added_count += 1
+
+    total_chunks = 0
+    for cat in affected_categories:
+        total_chunks += await _reingest_faq_file(cat)
+
+    _log_audit("faq_batch_import", count=added_count, categories=list(affected_categories))
+    return {
+        "status": "imported",
+        "count": added_count,
+        "categories_updated": len(affected_categories),
+        "chunks_updated": total_chunks,
+    }
+
+
 @router.get("/analytics")
 async def get_admin_analytics(
     limit: int = Query(1000, ge=1, le=10000),
@@ -773,5 +1148,93 @@ async def restart_server(_: None = Depends(require_admin_key)):
     return {
         "status": "restarting",
         "message": "Server process restart initiated. Reconnecting in 3–5 seconds...",
+    }
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Notice Board Management Endpoints
+# ─────────────────────────────────────────────────────────────────────────────
+
+@router.get("/notices")
+async def list_admin_notices(
+    active_only: bool = Query(False, description="Filter only active notices"),
+    category: Optional[str] = Query(None, description="Filter by category"),
+    _: None = Depends(require_admin_key),
+):
+    """List all campus notices with full details and analytics for administration."""
+    notices = get_notices(active_only=active_only, category=category)
+    stats = get_notices_stats()
+    return {
+        "notices": notices,
+        "stats": stats,
+    }
+
+
+@router.post("/notices")
+async def create_admin_notice(
+    payload: NoticeCreateRequest,
+    _: None = Depends(require_admin_key),
+):
+    """Create a new campus notice to inform students and intercept redundant RMS requests."""
+    try:
+        new_notice = create_notice(payload.model_dump())
+        _log_audit("notice_create", detail=f"Created notice: '{new_notice.get('title')}' [{new_notice.get('id')}]")
+        return {
+            "status": "created",
+            "notice": new_notice,
+        }
+    except Exception as exc:
+        logger.error("[ADMIN] Failed to create notice: %s", exc)
+        raise HTTPException(status_code=500, detail=str(exc))
+
+
+@router.put("/notices/{notice_id}")
+async def update_admin_notice(
+    notice_id: str,
+    payload: NoticeUpdateRequest,
+    _: None = Depends(require_admin_key),
+):
+    """Update an existing campus notice."""
+    updated = update_notice(notice_id, payload.model_dump(exclude_unset=True))
+    if not updated:
+        raise HTTPException(status_code=404, detail=f"Notice '{notice_id}' not found.")
+    _log_audit("notice_update", detail=f"Updated notice: '{updated.get('title')}' [{notice_id}]")
+    return {
+        "status": "updated",
+        "notice": updated,
+    }
+
+
+@router.delete("/notices/{notice_id}")
+async def delete_admin_notice(
+    notice_id: str,
+    _: None = Depends(require_admin_key),
+):
+    """Delete a campus notice."""
+    deleted = delete_notice(notice_id)
+    if not deleted:
+        raise HTTPException(status_code=404, detail=f"Notice '{notice_id}' not found.")
+    _log_audit("notice_delete", detail=f"Deleted notice [{notice_id}]")
+    return {
+        "status": "deleted",
+        "notice_id": notice_id,
+    }
+
+
+@router.post("/notices/{notice_id}/toggle")
+async def toggle_admin_notice(
+    notice_id: str,
+    _: None = Depends(require_admin_key),
+):
+    """Toggle a notice active/inactive state."""
+    toggled = toggle_notice(notice_id)
+    if not toggled:
+        raise HTTPException(status_code=404, detail=f"Notice '{notice_id}' not found.")
+    state_str = "activated" if toggled.get("is_active") else "deactivated"
+    _log_audit("notice_toggle", detail=f"{state_str.capitalize()} notice: '{toggled.get('title')}' [{notice_id}]")
+    return {
+        "status": "toggled",
+        "is_active": toggled.get("is_active"),
+        "notice": toggled,
     }
 

@@ -141,6 +141,17 @@ class DocumentListItem(BaseModel):
     chunk_count:   int
 
 
+class DocumentMoveRequest(BaseModel):
+    source_path:   str = Field(..., min_length=1, description="Relative path of file to move")
+    target_folder: str = Field(default="", description="Relative path of target folder")
+
+
+class DocumentRenameRequest(BaseModel):
+    source_path:  str = Field(..., min_length=1, description="Relative path or name of file to rename")
+    new_filename: str = Field(..., min_length=1, max_length=150, description="New filename including extension")
+
+
+
 class FAQEntry(BaseModel):
     faq_id:     str   = Field(description="Auto-generated unique ID e.g. faq-academic-001")
     category:   str
@@ -151,8 +162,24 @@ class FAQEntry(BaseModel):
 
 class FAQCreateRequest(BaseModel):
     category: str  = Field(..., description="Category folder name e.g. 'academic', 'hostel', 'fees'")
-    question: str  = Field(..., min_length=5,  max_length=500)
-    answer:   str  = Field(..., min_length=10, max_length=4000)
+    question: str  = Field(..., min_length=3,  max_length=500)
+    answer:   str  = Field(..., min_length=5,  max_length=4000)
+
+
+class FAQUpdateRequest(BaseModel):
+    category: Optional[str] = Field(None, description="Category name if moving")
+    question: str           = Field(..., min_length=3, max_length=500)
+    answer:   str           = Field(..., min_length=5, max_length=4000)
+
+
+class FAQBatchImportItem(BaseModel):
+    category: str = Field(..., min_length=1, max_length=100)
+    question: str = Field(..., min_length=3, max_length=500)
+    answer:   str = Field(..., min_length=5, max_length=4000)
+
+
+class FAQBatchImportRequest(BaseModel):
+    entries: list[FAQBatchImportItem] = Field(..., min_length=1, max_length=200)
 
 
 class CategoryCreateRequest(BaseModel):
@@ -161,4 +188,45 @@ class CategoryCreateRequest(BaseModel):
 
 class CategoryRenameRequest(BaseModel):
     new_name: str = Field(..., min_length=2, max_length=50, description="New category name")
+
+
+# ── Campus Notice Board Models ───────────────────────────────────────────────
+
+class NoticeItem(BaseModel):
+    id:              str           = Field(description="Unique notice identifier")
+    title:           str           = Field(..., min_length=3, max_length=200)
+    category:        str           = Field(default="General")
+    priority:        str           = Field(default="important", description="urgent | important | info")
+    content:         str           = Field(..., min_length=5, max_length=5000)
+    target_audience: str           = Field(default="All Students")
+    intercept_rms:   bool          = Field(default=True, description="True if this is an active issue to avoid RMS filing")
+    rms_category:    Optional[str] = Field(default="")
+    date_posted:     str           = Field(description="Date string or ISO timestamp")
+    active:          bool          = Field(default=True)
+    expires_at:      Optional[str] = Field(default="")
+
+
+class NoticeCreateRequest(BaseModel):
+    title:           str           = Field(..., min_length=3, max_length=200)
+    category:        Optional[str] = Field(default="General")
+    priority:        Optional[str] = Field(default="important", description="urgent | important | info")
+    content:         str           = Field(..., min_length=5, max_length=5000)
+    target_audience: Optional[str] = Field(default="All Students")
+    intercept_rms:   Optional[bool]= Field(default=True)
+    rms_category:    Optional[str] = Field(default="")
+    active:          Optional[bool]= Field(default=True)
+    expires_at:      Optional[str] = Field(default="")
+
+
+class NoticeUpdateRequest(BaseModel):
+    title:           Optional[str] = Field(None, min_length=3, max_length=200)
+    category:        Optional[str] = Field(None)
+    priority:        Optional[str] = Field(None)
+    content:         Optional[str] = Field(None, min_length=5, max_length=5000)
+    target_audience: Optional[str] = Field(None)
+    intercept_rms:   Optional[bool]= Field(None)
+    rms_category:    Optional[str] = Field(None)
+    active:          Optional[bool]= Field(None)
+    expires_at:      Optional[str] = Field(None)
+
 

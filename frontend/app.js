@@ -45,6 +45,13 @@ function App() {
   const [confirmedAutoResolve, setConfirmedAutoResolve] = useState(null);
   const [historySubView, setHistorySubView] = useState("official"); // 'official' | 'autoresolved'
 
+  // Today's Campus Notice Board State
+  const [notices, setNotices] = useState([]);
+  const [noticesLoading, setNoticesLoading] = useState(false);
+  const [selectedNotice, setSelectedNotice] = useState(null);
+  const [noticeCategoryFilter, setNoticeCategoryFilter] = useState("all");
+  const [noticeSearchQuery, setNoticeSearchQuery] = useState("");
+
   // Ticket Confirmation & History State
   const [confirmedTicket, setConfirmedTicket] = useState(null);
   const [historyList, setHistoryList] = useState([
@@ -81,6 +88,35 @@ function App() {
       .catch(err => console.warn("Could not load auto-resolved archive:", err))
       .finally(() => setAutoResolvedLoading(false));
   }, []);
+
+  // Load Today's Campus Notices on Mount
+  useEffect(() => {
+    setNoticesLoading(true);
+    fetch("/api/notices")
+      .then(res => res.ok ? res.json() : null)
+      .then(data => {
+        if (data && data.notices) {
+          setNotices(data.notices);
+        }
+      })
+      .catch(err => console.warn("Could not load campus notices:", err))
+      .finally(() => setNoticesLoading(false));
+  }, []);
+
+  // Real-time Notice Interceptor: matches active notices against student's typed query
+  const matchedNotice = useMemo(() => {
+    const text = (subject + " " + description).toLowerCase().trim();
+    if (text.length < 3 || !notices || notices.length === 0) return null;
+    return notices.find(n => {
+      if (!n.intercept_rms) return false;
+      const rmsCat = (n.rms_category || "").toLowerCase();
+      const cat = (n.category || "").toLowerCase();
+      const titleWords = (n.title || "").toLowerCase().split(/\s+/).filter(w => w.length > 3);
+      if (rmsCat && text.includes(rmsCat)) return true;
+      if (cat && text.includes(cat)) return true;
+      return titleWords.some(w => text.includes(w));
+    });
+  }, [subject, description, notices]);
 
   // Load Taxonomy on Mount with automatic retry and timeout
   useEffect(() => {
@@ -164,6 +200,25 @@ function App() {
       setDealingOfficial("Assigned automatically upon submission");
     }
   }, [category, availableCategories, aiResult]);
+
+  // Re-sync AI category suggestions once taxonomy finishes loading.
+  // Race condition: if taxonomy was null when handleCheckWithAI set the category
+  // state, the <select> options didn't exist yet so the value couldn't bind.
+  // This effect re-applies the AI result the moment taxonomy becomes available.
+  useEffect(() => {
+    if (!taxonomy || taxonomyLoading) return;           // not loaded yet
+    if (!aiResult || !aiResult.category) return;        // no AI suggestion to apply
+
+    const cat = aiResult.category;
+    setCategoryType(cat.category_type || "Academic and Administrative Issues");
+    setMasterCategory(cat.master_category || "");
+    setCategory(cat.category || "");
+    setSubCategory(cat.sub_category || "");
+    if (cat.dealing_official) {
+      const code = cat.official_code ? ` (${cat.official_code})` : "";
+      setDealingOfficial(`${cat.dealing_official}${code}`);
+    }
+  }, [taxonomy, taxonomyLoading]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Instant Category Search filter
   useEffect(() => {
@@ -448,12 +503,559 @@ function App() {
                 <span className="tab-count-badge">{autoResolvedList.length}</span>
               )}
             </button>
+            <button 
+              className={`nav-tab nav-tab-noticeboard ${activeTab === "noticeboard" ? "active" : ""}`}
+              onClick={() => setActiveTab("noticeboard")}
+            >
+              <svg className="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path>
+                <path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
+              </svg>
+              <span>Today's Notice Board</span>
+              {notices.length > 0 && (
+                <span className="tab-count-badge tab-count-badge-notice">{notices.length}</span>
+              )}
+            </button>
           </div>
 
           {/* White Portal Card */}
           <div className="portal-card">
 
-            {activeTab === "history" ? (
+            {activeTab === "noticeboard" ? (
+              /* ── Campus Notice Board View ─────────────────────── */
+              <div className="screen-view active notice-board-page" style={{ padding: "4px 0" }}>
+                <div 
+                  className="nb-header-row"
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "space-between",
+                    gap: "16px",
+                    flexWrap: "wrap",
+                    marginBottom: "20px",
+                    paddingBottom: "16px",
+                    borderBottom: "1.5px solid #e2e8f0"
+                  }}
+                >
+                  <div className="nb-header-left">
+                    <h3 style={{ fontSize: "22px", fontWeight: "800", color: "#0f172a", margin: "0 0 6px 0", letterSpacing: "-0.01em" }}>
+                      📢 Today's Campus Notice Board &amp; Active Alerts
+                    </h3>
+                    <p style={{ fontSize: "14px", color: "#64748b", margin: 0 }}>
+                      Official announcements, scheduled maintenance, and system status updates for today.
+                    </p>
+                  </div>
+                  <div>
+                    <button 
+                      type="button" 
+                      className="nb-back-btn"
+                      onClick={() => setActiveTab("log")}
+                      style={{
+                        background: "#ffffff",
+                        color: "#334155",
+                        border: "1.5px solid #cbd5e1",
+                        borderRadius: "8px",
+                        padding: "8px 18px",
+                        fontSize: "13.5px",
+                        fontWeight: "700",
+                        cursor: "pointer",
+                        boxShadow: "0 1px 3px rgba(0,0,0,0.06)",
+                        display: "inline-flex",
+                        alignItems: "center",
+                        gap: "6px"
+                      }}
+                    >
+                      ← Back to Log Request
+                    </button>
+                  </div>
+                </div>
+
+                {/* Important Advisory Callout */}
+                <div 
+                  className="nb-top-advisory"
+                  style={{
+                    display: "flex",
+                    alignItems: "flex-start",
+                    gap: "16px",
+                    background: "#f5f3ff",
+                    border: "1.5px solid #ddd6fe",
+                    borderLeft: "6px solid #7c3aed",
+                    borderRadius: "12px",
+                    padding: "16px 20px",
+                    marginBottom: "24px",
+                    boxShadow: "0 2px 8px rgba(124, 58, 237, 0.05)"
+                  }}
+                >
+                  <span className="nb-advisory-icon" style={{ fontSize: "28px", lineHeight: "1", flexShrink: 0 }}>🛡️</span>
+                  <div>
+                    <div className="nb-advisory-title" style={{ fontSize: "15px", fontWeight: "800", color: "#5b21b6", marginBottom: "4px" }}>
+                      Have an issue listed here? You do NOT need to write an RMS ticket!
+                    </div>
+                    <div className="nb-advisory-desc" style={{ fontSize: "13.5px", color: "#6d28d9", lineHeight: "1.5" }}>
+                      University academic, administrative, and maintenance teams are already actively handling these issues campus-wide. Your problem is already logged and prioritized.
+                    </div>
+                  </div>
+                </div>
+
+                {/* Real-time Keyword & Message Search Bar */}
+                <div 
+                  className="nb-search-container"
+                  style={{
+                    position: "relative",
+                    marginBottom: "18px",
+                    display: "flex",
+                    alignItems: "center"
+                  }}
+                >
+                  <span 
+                    style={{
+                      position: "absolute",
+                      left: "16px",
+                      fontSize: "17px",
+                      color: "#94a3b8",
+                      pointerEvents: "none"
+                    }}
+                  >
+                    🔍
+                  </span>
+                  <input
+                    type="text"
+                    className="nb-search-input"
+                    value={noticeSearchQuery}
+                    onChange={(e) => setNoticeSearchQuery(e.target.value)}
+                    placeholder="Search notices by keyword, message content, department, or hostel (e.g. fee, portal, BH-3, exam)..."
+                    style={{
+                      width: "100%",
+                      padding: "13px 44px 13px 46px",
+                      fontSize: "14px",
+                      border: "1.5px solid #cbd5e1",
+                      borderRadius: "10px",
+                      background: "#ffffff",
+                      color: "#0f172a",
+                      outline: "none",
+                      boxShadow: "0 2px 6px rgba(0, 0, 0, 0.04)",
+                      boxSizing: "border-box",
+                      transition: "all 0.15s ease"
+                    }}
+                  />
+                  {noticeSearchQuery && (
+                    <button
+                      type="button"
+                      onClick={() => setNoticeSearchQuery("")}
+                      title="Clear search"
+                      style={{
+                        position: "absolute",
+                        right: "14px",
+                        background: "#e2e8f0",
+                        border: "none",
+                        borderRadius: "50%",
+                        width: "24px",
+                        height: "24px",
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "center",
+                        cursor: "pointer",
+                        color: "#475569",
+                        fontSize: "12px",
+                        fontWeight: "bold"
+                      }}
+                    >
+                      ✕
+                    </button>
+                  )}
+                </div>
+
+                {/* Category Filter Pills Ribbon */}
+                <div 
+                  className="nb-pills-ribbon"
+                  style={{
+                    display: "flex",
+                    gap: "8px",
+                    flexWrap: "wrap",
+                    marginBottom: "20px"
+                  }}
+                >
+                  {["all", "Fees & Accounts", "Examination", "Hostel & Mess", "Academic & Attendance", "IT & Infrastructure", "Transportation", "General"].map(cat => {
+                    const isActive = noticeCategoryFilter === cat;
+                    return (
+                      <button
+                        key={cat}
+                        type="button"
+                        className={`nb-pill-btn ${isActive ? "active" : ""}`}
+                        onClick={() => setNoticeCategoryFilter(cat)}
+                        style={{
+                          background: isActive ? "#ea580c" : "#ffffff",
+                          color: isActive ? "#ffffff" : "#475569",
+                          border: isActive ? "1.5px solid #ea580c" : "1.5px solid #cbd5e1",
+                          borderRadius: "20px",
+                          padding: "8px 18px",
+                          fontSize: "13px",
+                          fontWeight: isActive ? "700" : "600",
+                          cursor: "pointer",
+                          boxShadow: isActive ? "0 2px 8px rgba(234, 88, 12, 0.25)" : "none",
+                          transition: "all 0.15s ease",
+                          outline: "none"
+                        }}
+                      >
+                        {cat === "all" ? "🌟 All Campus Notices" : cat}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {/* Search / Filter Active Indicator */}
+                {noticeSearchQuery.trim() && (
+                  <div 
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "space-between",
+                      marginBottom: "20px",
+                      padding: "10px 16px",
+                      background: "#fff7ed",
+                      borderRadius: "8px",
+                      border: "1px solid #fed7aa"
+                    }}
+                  >
+                    <span style={{ fontSize: "13.5px", color: "#9a3412" }}>
+                      🔍 Filtered by: "<strong>{noticeSearchQuery}</strong>"
+                    </span>
+                    <button 
+                      type="button" 
+                      onClick={() => setNoticeSearchQuery("")}
+                      style={{
+                        background: "none",
+                        border: "none",
+                        color: "#ea580c",
+                        fontSize: "13px",
+                        fontWeight: "700",
+                        cursor: "pointer",
+                        textDecoration: "underline"
+                      }}
+                    >
+                      Clear Search
+                    </button>
+                  </div>
+                )}
+
+                {/* Notices List with Search & Category Filtering */}
+                {(() => {
+                  const q = noticeSearchQuery.trim().toLowerCase();
+                  const filteredNotices = notices.filter(n => {
+                    const matchesCategory = noticeCategoryFilter === "all" || n.category === noticeCategoryFilter;
+                    if (!matchesCategory) return false;
+                    if (!q) return true;
+                    const title = (n.title || "").toLowerCase();
+                    const content = (n.content || "").toLowerCase();
+                    const summary = (n.summary || "").toLowerCase();
+                    const category = (n.category || "").toLowerCase();
+                    const audience = (n.affected_audience || "").toLowerCase();
+                    return title.includes(q) || content.includes(q) || summary.includes(q) || category.includes(q) || audience.includes(q);
+                  });
+
+                  if (noticesLoading) {
+                    return (
+                      <div className="empty-autoresolved-card" style={{ padding: "40px", textAlign: "center" }}>
+                        <div className="spinner"></div>
+                        <h4 style={{ marginTop: "12px", color: "#475569" }}>Loading Today's Notices...</h4>
+                      </div>
+                    );
+                  }
+
+                  if (filteredNotices.length === 0) {
+                    return (
+                      <div className="empty-autoresolved-card" style={{ padding: "40px", textAlign: "center", border: "1.5px dashed #cbd5e1", borderRadius: "12px", background: "#f8fafc" }}>
+                        <div className="empty-icon" style={{ fontSize: "36px", marginBottom: "8px" }}>🔍</div>
+                        <h4 style={{ color: "#334155", margin: "0 0 6px 0" }}>
+                          {q ? `No notices found matching "${noticeSearchQuery}"` : "No Notices for this Category"}
+                        </h4>
+                        <p style={{ color: "#64748b", margin: "0 0 16px 0", fontSize: "14px" }}>
+                          {q 
+                            ? "Try checking your spelling or searching for a different keyword or character." 
+                            : `No active announcements or ongoing issues are recorded under "${noticeCategoryFilter}".`}
+                        </p>
+                        {(q || noticeCategoryFilter !== "all") && (
+                          <button
+                            type="button"
+                            onClick={() => { setNoticeSearchQuery(""); setNoticeCategoryFilter("all"); }}
+                            style={{
+                              background: "#ea580c",
+                              color: "#ffffff",
+                              border: "none",
+                              borderRadius: "8px",
+                              padding: "8px 20px",
+                              fontSize: "13px",
+                              fontWeight: "700",
+                              cursor: "pointer",
+                              boxShadow: "0 2px 6px rgba(234, 88, 12, 0.25)"
+                            }}
+                          >
+                            Reset Filters &amp; Search
+                          </button>
+                        )}
+                      </div>
+                    );
+                  }
+
+                  return (
+                    <div 
+                      className="nb-cards-stack"
+                      style={{
+                        display: "flex",
+                        flexDirection: "column",
+                        gap: "24px"
+                      }}
+                    >
+                      {filteredNotices.map(notice => {
+                        const prio = (notice.priority || "info").toLowerCase();
+                        const isUrgent = prio === "urgent";
+                        const isImportant = prio === "important";
+
+                        const borderColor = isUrgent ? "#dc2626" : isImportant ? "#f59e0b" : "#0284c7";
+                        const bgGradient = isUrgent
+                          ? "linear-gradient(180deg, #fff5f5 0%, #ffffff 40px)"
+                          : isImportant
+                          ? "linear-gradient(180deg, #fffbeb 0%, #ffffff 40px)"
+                          : "linear-gradient(180deg, #f0f9ff 0%, #ffffff 40px)";
+
+                        const pBadgeStyle = isUrgent
+                          ? { background: "#fee2e2", color: "#b91c1c", border: "1px solid #fca5a5" }
+                          : isImportant
+                          ? { background: "#fef3c7", color: "#b45309", border: "1px solid #fde68a" }
+                          : { background: "#e0f2fe", color: "#0369a1", border: "1px solid #bae6fd" };
+
+                        const pLabel = isUrgent ? "🚨 URGENT" : isImportant ? "⚠️ IMPORTANT" : "ℹ️ NOTICE";
+                        const dateStr = notice.created_at ? new Date(notice.created_at).toLocaleDateString("en-IN", {
+                          day: "2-digit", month: "short", year: "numeric"
+                        }) : "Today";
+
+                        return (
+                          <div 
+                            key={notice.id} 
+                            className={`nb-card ${isUrgent ? "nb-card-urgent" : isImportant ? "nb-card-important" : "nb-card-info"}`}
+                            style={{
+                              display: "block",
+                              background: bgGradient,
+                              backgroundColor: "#ffffff",
+                              border: "1.5px solid #e2e8f0",
+                              borderLeft: `6px solid ${borderColor}`,
+                              borderRadius: "14px",
+                              padding: "24px 26px",
+                              boxShadow: "0 4px 14px rgba(15, 23, 42, 0.06), 0 1px 3px rgba(15, 23, 42, 0.03)",
+                              marginBottom: "8px",
+                              position: "relative"
+                            }}
+                          >
+                            {/* Badges Row */}
+                            <div 
+                              className="nb-badges-row"
+                              style={{
+                                display: "flex",
+                                alignItems: "center",
+                                justifyContent: "space-between",
+                                gap: "10px",
+                                flexWrap: "wrap",
+                                marginBottom: "14px"
+                              }}
+                            >
+                              <div 
+                                className="nb-badges-left"
+                                style={{
+                                  display: "flex",
+                                  alignItems: "center",
+                                  gap: "8px",
+                                  flexWrap: "wrap"
+                                }}
+                              >
+                                <span 
+                                  className={`nb-priority-badge ${prio}`}
+                                  style={{
+                                    ...pBadgeStyle,
+                                    fontSize: "11.5px",
+                                    fontWeight: "800",
+                                    padding: "4px 10px",
+                                    borderRadius: "6px",
+                                    display: "inline-flex",
+                                    alignItems: "center",
+                                    letterSpacing: "0.03em"
+                                  }}
+                                >
+                                  {pLabel}
+                                </span>
+                                <span 
+                                  className="nb-cat-tag"
+                                  style={{
+                                    fontSize: "12px",
+                                    fontWeight: "700",
+                                    color: "#334155",
+                                    background: "#f1f5f9",
+                                    border: "1px solid #cbd5e1",
+                                    padding: "4px 10px",
+                                    borderRadius: "6px",
+                                    display: "inline-flex",
+                                    alignItems: "center"
+                                  }}
+                                >
+                                  {notice.category || "General"}
+                                </span>
+                                {notice.affected_audience && (
+                                  <span 
+                                    className="nb-audience-tag"
+                                    style={{
+                                      fontSize: "12px",
+                                      fontWeight: "600",
+                                      color: "#1e40af",
+                                      background: "#dbeafe",
+                                      border: "1px solid #bfdbfe",
+                                      padding: "4px 10px",
+                                      borderRadius: "6px",
+                                      display: "inline-flex",
+                                      alignItems: "center",
+                                      gap: "4px"
+                                    }}
+                                  >
+                                    👥 {notice.affected_audience}
+                                  </span>
+                                )}
+                              </div>
+                              <span 
+                                className="nb-date-tag"
+                                style={{
+                                  fontSize: "12.5px",
+                                  color: "#64748b",
+                                  fontWeight: "600",
+                                  display: "inline-flex",
+                                  alignItems: "center",
+                                  gap: "4px"
+                                }}
+                              >
+                                📅 {dateStr}
+                              </span>
+                            </div>
+
+                            {/* Title */}
+                            <h3 
+                              className="nb-card-title"
+                              style={{
+                                fontSize: "19px",
+                                fontWeight: "800",
+                                color: "#0f172a",
+                                margin: "0 0 12px 0",
+                                lineHeight: "1.35",
+                                letterSpacing: "-0.01em"
+                              }}
+                            >
+                              {notice.title}
+                            </h3>
+
+                            {/* Summary Box */}
+                            {notice.summary && (
+                              <div 
+                                className="nb-summary-box"
+                                style={{
+                                  background: "#fff7ed",
+                                  border: "1px solid #fed7aa",
+                                  borderRadius: "8px",
+                                  padding: "12px 16px",
+                                  fontSize: "13.5px",
+                                  fontWeight: "600",
+                                  color: "#9a3412",
+                                  lineHeight: "1.5",
+                                  marginBottom: "14px"
+                                }}
+                              >
+                                ⚡ <strong>Summary:</strong> {notice.summary}
+                              </div>
+                            )}
+
+                            {/* Content Body */}
+                            {notice.content && (
+                              <div 
+                                className="nb-content-body"
+                                style={{
+                                  fontSize: "14px",
+                                  color: "#334155",
+                                  lineHeight: "1.65",
+                                  marginBottom: "16px",
+                                  whiteSpace: "pre-wrap"
+                                }}
+                              >
+                                {notice.content}
+                              </div>
+                            )}
+
+                            {/* RMS Ticket Intercept Callout Box */}
+                            {notice.intercept_rms && (
+                              <div 
+                                className="nb-intercept-callout"
+                                style={{
+                                  display: "flex",
+                                  alignItems: "flex-start",
+                                  gap: "12px",
+                                  background: "#f5f3ff",
+                                  border: "1.5px solid #c4b5fd",
+                                  borderLeft: "5px solid #7c3aed",
+                                  borderRadius: "8px",
+                                  padding: "12px 16px",
+                                  marginBottom: "16px"
+                                }}
+                              >
+                                <span className="nb-callout-icon" style={{ fontSize: "22px", lineHeight: "1", flexShrink: 0, marginTop: "1px" }}>🛡️</span>
+                                <div className="nb-callout-text" style={{ fontSize: "13px", color: "#4c1d95", lineHeight: "1.5" }}>
+                                  <strong style={{ color: "#6d28d9" }}>RMS Ticket Not Required:</strong> This issue is already officially acknowledged and in progress. Submitting an RMS request for this issue is not needed.
+                                </div>
+                              </div>
+                            )}
+
+                            {/* Card Footer */}
+                            <div 
+                              className="nb-card-footer"
+                              style={{
+                                display: "flex",
+                                alignItems: "center",
+                                justifyContent: "space-between",
+                                gap: "12px",
+                                fontSize: "12.5px",
+                                color: "#64748b",
+                                borderTop: "1px solid #f1f5f9",
+                                paddingTop: "12px",
+                                flexWrap: "wrap"
+                              }}
+                            >
+                              <div>
+                                {notice.expires_at ? (
+                                  <span>⏰ Valid until: <strong style={{ color: "#0f172a" }}>{new Date(notice.expires_at).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" })}</strong></span>
+                                ) : (
+                                  <span style={{ color: "#166534", fontWeight: "600" }}>🟢 Active Notice for Today</span>
+                                )}
+                              </div>
+                              <div 
+                                className="nb-verified-tag"
+                                style={{
+                                  color: "#059669",
+                                  fontWeight: "700",
+                                  display: "flex",
+                                  alignItems: "center",
+                                  gap: "4px"
+                                }}
+                              >
+                                ✓ Verified
+                              </div>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  );
+                })()}
+
+                <div className="history-footer" style={{ marginTop: "24px" }}>
+                  <button className="btn-lpu btn-lpu-primary" onClick={() => setActiveTab("log")}>
+                    ← Back to Log Request
+                  </button>
+                </div>
+              </div>
+            ) : activeTab === "history" || activeTab === "autoresolved" ? (
               /* ── RMS History View ─────────────────────────────── */
               <div className="screen-view active">
                 <div className="history-header">
@@ -703,6 +1305,48 @@ function App() {
               <div>
                 {step === 1 && (
                   <div className="screen-view active">
+                    {/* Clean Today's Notice Board Button */}
+                    <div 
+                      className="notice-quick-bar"
+                      style={{
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "space-between",
+                        gap: "16px",
+                        background: "#fff7ed",
+                        border: "1px solid #fed7aa",
+                        borderLeft: "5px solid #ea580c",
+                        borderRadius: "8px",
+                        padding: "12px 18px",
+                        marginBottom: "22px",
+                        boxShadow: "0 2px 8px rgba(234, 88, 12, 0.06)"
+                      }}
+                    >
+                      <div className="nqb-info" style={{ display: "flex", alignItems: "center", gap: "10px", fontSize: "13px", color: "#9a3412", lineHeight: "1.4" }}>
+                        <span className="nqb-bell" style={{ fontSize: "20px", lineHeight: 1, flexShrink: 0 }}>📢</span>
+                        <span>Check <strong>Today's Notice Board</strong> first — if your issue is listed, university teams are already resolving it and you don't need to write an RMS.</span>
+                      </div>
+                      <button 
+                        type="button" 
+                        className="nqb-btn"
+                        onClick={() => setActiveTab("noticeboard")}
+                        style={{
+                          background: "#ea580c",
+                          color: "#ffffff",
+                          border: "none",
+                          borderRadius: "6px",
+                          padding: "8px 18px",
+                          fontSize: "12.5px",
+                          fontWeight: "700",
+                          cursor: "pointer",
+                          whiteSpace: "nowrap",
+                          boxShadow: "0 2px 6px rgba(234, 88, 12, 0.25)"
+                        }}
+                      >
+                        Today's Notice Board ({notices.length}) →
+                      </button>
+                    </div>
+
                     {/* Category Type Modal/Selector */}
                     <div className="category-type-banner">
                       <div className="category-type-title">Select Category Type:</div>
@@ -805,6 +1449,33 @@ function App() {
                         />
                         <div className="char-countdown">{2000 - description.length} character(s) left</div>
                       </div>
+
+                      {/* Real-time Notice Match Interceptor Banner */}
+                      {matchedNotice && (
+                        <div className="notice-match-interceptor-banner">
+                          <div className="nmi-icon">🛡️</div>
+                          <div className="nmi-content">
+                            <div className="nmi-heading">
+                              <strong>⚠️ Active Campus Alert:</strong> {matchedNotice.title}
+                            </div>
+                            <div className="nmi-desc">
+                              {matchedNotice.summary}
+                            </div>
+                            <div className="nmi-callout">
+                              📢 <strong>University teams are already actively handling this campus-wide.</strong> You do not need to write an RMS ticket for this issue.
+                            </div>
+                            <div className="nmi-actions">
+                              <button 
+                                type="button" 
+                                className="btn-nmi-view"
+                                onClick={() => setActiveTab("noticeboard")}
+                              >
+                                View Notice Updates &amp; Guidance →
+                              </button>
+                            </div>
+                          </div>
+                        </div>
+                      )}
 
                       <div className="form-actions-center">
                         <button type="submit" className="btn-lpu btn-lpu-primary" disabled={loading}>

@@ -4,8 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>RMS Admin Portal &mdash; LPU Knowledge Base Management</title>
-  <meta name="robots" content="noindex, nofollow" />
-  <link rel="stylesheet" href="/admin-static/admin.css" />
+  <link rel="stylesheet" href="/admin-static/admin.css?v=20260924_v5" />
 </head>
 <body>
 
@@ -65,6 +64,10 @@
           <span class="nav-icon">&#128221;</span><span>FAQ Manager</span>
           <span class="nav-badge" id="nav-faq-count">--</span>
         </div>
+        <div class="nav-item" data-tab="notices" onclick="switchTab('notices')">
+          <span class="nav-icon">&#128227;</span><span>Notice Board</span>
+          <span class="nav-badge" id="nav-notice-count">--</span>
+        </div>
       </div>
       <div class="sidebar-section">
         <div class="sidebar-section-label">Insights</div>
@@ -87,55 +90,89 @@
 
       <!-- KB TAB -->
       <div id="tab-kb" class="tab-panel">
-        <div class="page-header">
-          <div class="page-header-left">
-            <h2>&#128194; Knowledge Base Documents</h2>
-            <p>Upload, replace, and delete policy documents. All changes are auto-ingested into the vector database.</p>
+        <!-- KB Split Layout: File Explorer + Content -->
+        <div class="kb-split-layout">
+
+          <!-- ── VS Code-style File Explorer Panel ─────────────────── -->
+          <div class="file-explorer" id="file-explorer-panel">
+            <div class="fe-header">
+              <span class="fe-title">&#128194; KNOWLEDGE BASE</span>
+              <div class="fe-header-actions">
+                <button class="fe-icon-btn" title="New Folder" onclick="explorerNewRootFolder()">&#128193;</button>
+                <button class="fe-icon-btn" title="Upload to Root" onclick="explorerUploadTo(null)">&#8679;</button>
+                <button class="fe-icon-btn" title="Refresh" onclick="loadFileTree()">&#8635;</button>
+                <button class="fe-icon-btn" title="Collapse All" onclick="explorerCollapseAll()">&#8607;</button>
+              </div>
+            </div>
+            <div class="fe-search-bar">
+              <input id="fe-search-input" type="text" placeholder="Filter files and folders..." oninput="explorerFilter(this.value)" />
+            </div>
+            <div class="fe-tree" id="fe-tree" ondragover="feDragOverTree(event)" ondragleave="feDragLeave(event)" ondrop="feDropTree(event)">
+              <div class="fe-loading"><span class="spinner"></span>&nbsp;Loading tree...</div>
+            </div>
+            <!-- Context Menu -->
+            <div class="fe-context-menu" id="fe-context-menu" style="display:none">
+              <div class="fe-cm-item" id="fe-cm-new-folder" onclick="feContextNewFolder()">&#128193; New Folder</div>
+              <div class="fe-cm-item" id="fe-cm-upload" onclick="feContextUpload()">&#8679; Upload File Here</div>
+              <div class="fe-cm-divider" id="fe-cm-divider"></div>
+              <div class="fe-cm-item" id="fe-cm-rename" onclick="feContextRename()">&#9998; Rename</div>
+              <div class="fe-cm-item fe-cm-danger" id="fe-cm-delete" onclick="feContextDelete()">&#128465; Delete</div>
+            </div>
           </div>
-          <div class="page-header-actions">
-            <button class="btn btn-secondary" onclick="openCategoryModal()">&#128193; Manage Categories</button>
-            <button class="btn btn-secondary" onclick="confirmReindexAll()" title="Re-ingest all documents into ChromaDB">&#9889; Re-Vectorize All</button>
-            <button class="btn btn-secondary" onclick="refreshDocuments()">&#8635; Refresh</button>
-            <button class="btn btn-primary" onclick="openUploadModal()">&#8679; Upload Document</button>
+
+          <!-- ── Main KB Content ────────────────────────────────────── -->
+          <div class="kb-main-content">
+            <div class="page-header">
+              <div class="page-header-left">
+                <h2 id="kb-breadcrumb">&#128194; All Documents</h2>
+                <p>Click a folder in the explorer to filter. Right-click for more options.</p>
+              </div>
+              <div class="page-header-actions">
+                <button class="btn btn-secondary" onclick="openCategoryModal()">&#128193; Manage Folders</button>
+                <button class="btn btn-secondary" onclick="confirmReindexAll()" title="Re-ingest all documents into ChromaDB">&#9889; Re-Vectorize All</button>
+                <button class="btn btn-secondary" onclick="loadFileTree(); refreshDocuments()">&#8635; Refresh</button>
+                <button class="btn btn-primary" onclick="openUploadModal()">&#8679; Upload Document</button>
+              </div>
+            </div>
+            <div class="stat-grid">
+              <div class="stat-card"><div class="stat-label">Total Documents</div><div class="stat-value accent" id="stat-total-docs">--</div></div>
+              <div class="stat-card"><div class="stat-label">Vector Chunks</div><div class="stat-value info" id="stat-total-chunks">--</div></div>
+              <div class="stat-card"><div class="stat-label">Categories</div><div class="stat-value success" id="stat-categories">--</div></div>
+              <div class="stat-card"><div class="stat-label">Not Yet Indexed</div><div class="stat-value danger" id="stat-not-indexed">--</div></div>
+            </div>
+            <div class="filter-bar">
+              <div class="search-box">
+                <span class="search-icon">&#128269;</span>
+                <input class="filter-input search-input" id="doc-search-filter" type="text" placeholder="Search by filename or category..." oninput="filterDocuments()" />
+                <button class="search-clear" id="doc-search-clear" style="display:none" onclick="clearDocSearch()" title="Clear search">&#10005;</button>
+              </div>
+              <div class="filter-group">
+                <label for="doc-category-filter">Category:</label>
+                <select class="filter-select" id="doc-category-filter" onchange="refreshDocuments()">
+                  <option value="">All Categories</option>
+                </select>
+              </div>
+              <div class="status-pills">
+                <button class="status-pill active" id="pill-status-all" onclick="setStatusFilter('all')">All (<span id="count-all">0</span>)</button>
+                <button class="status-pill" id="pill-status-indexed" onclick="setStatusFilter('indexed')">&#10003; Indexed (<span id="count-indexed">0</span>)</button>
+                <button class="status-pill warning" id="pill-status-unindexed" onclick="setStatusFilter('unindexed')">&#9888; Not Indexed (<span id="count-unindexed">0</span>)</button>
+              </div>
+              <div class="filter-count" id="doc-filter-count">Showing all documents</div>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Filename</th><th>Category</th><th>Size</th><th>Last Modified</th>
+                    <th>In Vector DB</th><th>Chunks</th><th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="docs-tbody">
+                  <tr><td colspan="7"><div class="loading-row"><span class="spinner"></span>&nbsp;Loading documents...</div></td></tr>
+                </tbody>
+              </table>
+            </div>
           </div>
-        </div>
-        <div class="stat-grid">
-          <div class="stat-card"><div class="stat-label">Total Documents</div><div class="stat-value accent" id="stat-total-docs">--</div></div>
-          <div class="stat-card"><div class="stat-label">Vector Chunks</div><div class="stat-value info" id="stat-total-chunks">--</div></div>
-          <div class="stat-card"><div class="stat-label">Categories</div><div class="stat-value success" id="stat-categories">--</div></div>
-          <div class="stat-card"><div class="stat-label">Not Yet Indexed</div><div class="stat-value danger" id="stat-not-indexed">--</div></div>
-        </div>
-        <div class="filter-bar">
-          <div class="search-box">
-            <span class="search-icon">&#128269;</span>
-            <input class="filter-input search-input" id="doc-search-filter" type="text" placeholder="Search by filename or category..." oninput="filterDocuments()" />
-            <button class="search-clear" id="doc-search-clear" style="display:none" onclick="clearDocSearch()" title="Clear search">&#10005;</button>
-          </div>
-          <div class="filter-group">
-            <label for="doc-category-filter">Category:</label>
-            <select class="filter-select" id="doc-category-filter" onchange="refreshDocuments()">
-              <option value="">All Categories</option>
-            </select>
-          </div>
-          <div class="status-pills">
-            <button class="status-pill active" id="pill-status-all" onclick="setStatusFilter('all')">All (<span id="count-all">0</span>)</button>
-            <button class="status-pill" id="pill-status-indexed" onclick="setStatusFilter('indexed')">&#10003; Indexed (<span id="count-indexed">0</span>)</button>
-            <button class="status-pill warning" id="pill-status-unindexed" onclick="setStatusFilter('unindexed')">&#9888; Not Indexed (<span id="count-unindexed">0</span>)</button>
-          </div>
-          <div class="filter-count" id="doc-filter-count">Showing all documents</div>
-        </div>
-        <div class="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th>Filename</th><th>Category</th><th>Size</th><th>Last Modified</th>
-                <th>In Vector DB</th><th>Chunks</th><th>Actions</th>
-              </tr>
-            </thead>
-            <tbody id="docs-tbody">
-              <tr><td colspan="7"><div class="loading-row"><span class="spinner"></span>&nbsp;Loading documents...</div></td></tr>
-            </tbody>
-          </table>
         </div>
       </div>
 
@@ -143,22 +180,148 @@
       <div id="tab-faq" class="tab-panel" style="display:none">
         <div class="page-header">
           <div class="page-header-left">
-            <h2>&#128221; FAQ Manager</h2>
-            <p>Add Q&amp;A pairs directly to any category. Entries are instantly vectorized and searchable by students.</p>
+            <h2>&#128221; FAQ Knowledge Manager</h2>
+            <p>Direct Q&amp;A knowledge base for high-confidence AI answers. Every entry is indexed directly into vector memory for instant retrieval.</p>
           </div>
           <div class="page-header-actions">
+            <button class="btn btn-secondary" onclick="exportFaqs('json')" title="Export all FAQs as JSON">&#128229; Export</button>
+            <button class="btn btn-secondary" onclick="openFaqBatchModal()" title="Batch import FAQs">&#9889; Batch Import</button>
             <button class="btn btn-secondary" onclick="refreshFaqs()">&#8635; Refresh</button>
-            <button class="btn btn-primary" onclick="openFaqModal()">+ Add FAQ Entry</button>
+            <button class="btn btn-primary" onclick="openFaqModal('create')">+ Add FAQ Entry</button>
           </div>
         </div>
-        <div class="filter-bar">
-          <label>Category:</label>
-          <select class="filter-select" id="faq-category-filter" onchange="refreshFaqs()">
-            <option value="">All Categories</option>
-          </select>
+
+        <!-- FAQ Stat Cards -->
+        <div class="stat-grid" style="margin-bottom: 16px;">
+          <div class="stat-card">
+            <div class="stat-label">Total FAQ Entries</div>
+            <div class="stat-value accent" id="faq-stat-total">0</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">Active Categories</div>
+            <div class="stat-value success" id="faq-stat-cats">0</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">Vector Storage</div>
+            <div class="stat-value info" id="faq-stat-sync">Ready</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">Shown Results</div>
+            <div class="stat-value warning" id="faq-stat-shown">0</div>
+          </div>
         </div>
+
+        <!-- Filter & Search Toolbar -->
+        <div class="filter-bar" style="flex-wrap: wrap; gap: 10px; align-items: center;">
+          <div class="search-box" style="flex: 1; min-width: 250px;">
+            <span class="search-icon">&#128269;</span>
+            <input class="filter-input search-input" id="faq-search-filter" type="text" placeholder="Search questions, answers, or FAQ IDs..." oninput="onFaqSearchInput()" />
+            <button class="search-clear" id="faq-search-clear" style="display:none" onclick="clearFaqSearch()" title="Clear search">&#10005;</button>
+          </div>
+          <div class="filter-group">
+            <label for="faq-category-filter">Category:</label>
+            <select class="filter-select" id="faq-category-filter" onchange="onFaqCategoryDropdownChange()">
+              <option value="">All Categories</option>
+            </select>
+          </div>
+          <div class="filter-group">
+            <label for="faq-sort-select">Sort:</label>
+            <select class="filter-select" id="faq-sort-select" onchange="onFaqSortChange()">
+              <option value="newest">Newest First</option>
+              <option value="oldest">Oldest First</option>
+              <option value="alpha-q">Question (A-Z)</option>
+              <option value="category">Category (A-Z)</option>
+            </select>
+          </div>
+          <div class="status-pills" id="faq-view-pills">
+            <button class="status-pill active" id="faq-view-cards" onclick="setFaqViewMode('cards')" title="Card View">&#9638; Cards</button>
+            <button class="status-pill" id="faq-view-grouped" onclick="setFaqViewMode('grouped')" title="Grouped by Category">&#128194; Grouped</button>
+          </div>
+        </div>
+
+        <!-- Category Pill Filters (quick scrollable ribbon) -->
+        <div class="faq-category-pills-bar" id="faq-category-pills">
+          <!-- Filled dynamically -->
+        </div>
+
+        <!-- FAQ List Container -->
         <div id="faq-list-container">
           <div class="loading-row"><span class="spinner"></span>&nbsp;Loading FAQs...</div>
+        </div>
+      </div>
+
+      <!-- NOTICE BOARD TAB -->
+      <div id="tab-notices" class="tab-panel" style="display:none">
+        <div class="page-header">
+          <div class="page-header-left">
+            <h2>&#128227; Today's Notice Board &amp; Campus Alerts</h2>
+            <p>Publish real-time announcements, maintenance notices, and ongoing issues. Enabling <strong>Intercept RMS Tickets</strong> informs students immediately so they do not submit duplicate support requests.</p>
+          </div>
+          <div class="page-header-actions">
+            <button class="btn btn-secondary" onclick="refreshNotices()">&#8635; Refresh</button>
+            <button class="btn btn-primary" onclick="openNoticeModal('create')">+ Create Today's Notice</button>
+          </div>
+        </div>
+
+        <!-- Notice Stat Cards -->
+        <div class="stat-grid" style="margin-bottom: 16px;">
+          <div class="stat-card">
+            <div class="stat-label">Active Campus Notices</div>
+            <div class="stat-value success" id="notice-stat-active">0</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">RMS Interceptors</div>
+            <div class="stat-value info" id="notice-stat-interceptors">0</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">Urgent / Critical</div>
+            <div class="stat-value danger" id="notice-stat-urgent">0</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">Total Notices</div>
+            <div class="stat-value accent" id="notice-stat-total">0</div>
+          </div>
+        </div>
+
+        <!-- Filter & Search Toolbar -->
+        <div class="filter-bar" style="flex-wrap: wrap; gap: 10px; align-items: center;">
+          <div class="search-box" style="flex: 1; min-width: 250px;">
+            <span class="search-icon">&#128269;</span>
+            <input class="filter-input search-input" id="notice-search-filter" type="text" placeholder="Search notices, categories, or keywords..." oninput="onNoticeSearchInput()" />
+            <button class="search-clear" id="notice-search-clear" style="display:none" onclick="clearNoticeSearch()" title="Clear search">&#10005;</button>
+          </div>
+          <div class="filter-group">
+            <label for="notice-category-filter">Category:</label>
+            <select class="filter-select" id="notice-category-filter" onchange="onNoticeFilterChange()">
+              <option value="">All Categories</option>
+              <option value="Fees & Accounts">Fees &amp; Accounts</option>
+              <option value="Examination">Examination</option>
+              <option value="Hostel & Mess">Hostel &amp; Mess</option>
+              <option value="Academic & Attendance">Academic &amp; Attendance</option>
+              <option value="IT & Infrastructure">IT &amp; Infrastructure</option>
+              <option value="Transportation">Transportation</option>
+              <option value="General">General</option>
+            </select>
+          </div>
+          <div class="filter-group">
+            <label for="notice-priority-filter">Priority:</label>
+            <select class="filter-select" id="notice-priority-filter" onchange="onNoticeFilterChange()">
+              <option value="">All Priorities</option>
+              <option value="urgent">Urgent</option>
+              <option value="important">Important</option>
+              <option value="info">Info</option>
+            </select>
+          </div>
+          <div class="status-pills" id="notice-status-pills">
+            <button class="status-pill active" id="notice-pill-all" onclick="setNoticeStatusFilter('all')">All</button>
+            <button class="status-pill" id="notice-pill-active" onclick="setNoticeStatusFilter('active')">Active Only</button>
+            <button class="status-pill" id="notice-pill-inactive" onclick="setNoticeStatusFilter('inactive')">Inactive</button>
+          </div>
+        </div>
+
+        <!-- Notices List Container -->
+        <div id="notice-list-container">
+          <div class="loading-row"><span class="spinner"></span>&nbsp;Loading notices...</div>
         </div>
       </div>
 
@@ -312,34 +475,110 @@
   </div>
 </div>
 
-<!-- FAQ MODAL -->
+<!-- FAQ MODAL (ADD & EDIT) -->
 <div id="faq-modal" class="modal-backdrop" style="display:none" onclick="closeModal('faq-modal')">
-  <div class="modal" onclick="event.stopPropagation()">
+  <div class="modal" style="max-width: 620px; width: 100%;" onclick="event.stopPropagation()">
     <div class="modal-header">
-      <div class="modal-title">&#128221; Add FAQ Entry</div>
+      <div class="modal-title" id="faq-modal-title">&#128221; Add FAQ Entry</div>
       <button class="modal-close" onclick="closeModal('faq-modal')">&#10005;</button>
     </div>
     <div class="modal-body">
-      <div class="form-group">
-        <label class="form-label">Category <span style="color:#f87171">*</span></label>
-        <select class="form-select" id="faq-category-select"><option value="">Select category...</option></select>
+      <input type="hidden" id="faq-edit-id" value="" />
+      <input type="hidden" id="faq-original-cat" value="" />
+
+      <!-- Tab toggle: Form vs Preview -->
+      <div class="faq-modal-tabs">
+        <button type="button" class="faq-modal-tab-btn active" id="faq-modal-tab-edit" onclick="switchFaqModalTab('edit')">&#9998; Edit Form</button>
+        <button type="button" class="faq-modal-tab-btn" id="faq-modal-tab-prev" onclick="switchFaqModalTab('prev')">&#128065; Student AI Preview</button>
       </div>
-      <div class="form-group">
-        <label class="form-label">Question <span style="color:#f87171">*</span></label>
-        <textarea class="form-control" id="faq-question" rows="3"
-          placeholder="e.g. What is the minimum attendance required?"></textarea>
+
+      <!-- Edit pane -->
+      <div id="faq-modal-pane-edit">
+        <div class="form-group">
+          <label class="form-label">Category <span style="color:#f87171">*</span></label>
+          <select class="form-select" id="faq-category-select"><option value="">Select category...</option></select>
+        </div>
+        <div class="form-group">
+          <div style="display:flex; justify-content:space-between; align-items:center;">
+            <label class="form-label" style="margin-bottom:0;">Question <span style="color:#f87171">*</span></label>
+            <span class="char-count-text" id="faq-q-counter">0 / 500</span>
+          </div>
+          <textarea class="form-control" id="faq-question" rows="3" maxlength="500"
+            placeholder="e.g. Can I get duty leave (DL) for placement drive hours?"
+            oninput="updateFaqCharCounters()"></textarea>
+          <div class="form-hint" style="display:flex; gap:6px; flex-wrap:wrap; margin-top:5px; align-items:center;">
+            <span style="font-size:11px; color:var(--text-faint);">Starter templates:</span>
+            <button type="button" class="btn btn-secondary btn-sm" style="font-size:11px; padding:2px 7px;" onclick="applyFaqTemplate('What is the minimum criteria for ')">"What is..."</button>
+            <button type="button" class="btn btn-secondary btn-sm" style="font-size:11px; padding:2px 7px;" onclick="applyFaqTemplate('How do I apply for ')">"How do I apply..."</button>
+            <button type="button" class="btn btn-secondary btn-sm" style="font-size:11px; padding:2px 7px;" onclick="applyFaqTemplate('What is the deadline for ')">"What is deadline..."</button>
+          </div>
+        </div>
+        <div class="form-group">
+          <div style="display:flex; justify-content:space-between; align-items:center;">
+            <label class="form-label" style="margin-bottom:0;">Official Policy Answer <span style="color:#f87171">*</span></label>
+            <span class="char-count-text" id="faq-a-counter">0 / 4,000</span>
+          </div>
+          <textarea class="form-control" id="faq-answer" rows="6" maxlength="4000"
+            placeholder="Provide the accurate policy rule or procedure with any conditions..."
+            oninput="updateFaqCharCounters()"></textarea>
+          <div class="form-hint">This answer will be retrieved directly by the AI chatbot to answer matching student queries with high confidence.</div>
+        </div>
       </div>
-      <div class="form-group">
-        <label class="form-label">Answer <span style="color:#f87171">*</span></label>
-        <textarea class="form-control" id="faq-answer" rows="6"
-          placeholder="Provide the full, accurate policy answer..."></textarea>
-        <div class="form-hint">This answer will be directly used to respond to matching student queries.</div>
+
+      <!-- Preview pane -->
+      <div id="faq-modal-pane-prev" style="display:none;">
+        <div style="font-size:12px; color:var(--text-muted); margin-bottom:10px;">Here is how this FAQ will appear to students and the RAG engine:</div>
+        <div class="faq-card" style="margin-bottom:12px; background:var(--bg-card);">
+          <div class="faq-badges-left">
+            <span class="faq-cat-badge" id="faq-prev-cat">CATEGORY</span>
+            <span class="faq-id-chip" id="faq-prev-id">faq-new</span>
+          </div>
+          <div class="faq-question-wrap" style="margin-top:6px;">
+            <span class="faq-q-indicator">Q</span>
+            <div class="faq-question-text" id="faq-prev-q">Question preview will appear here...</div>
+          </div>
+          <div class="faq-answer-wrap">
+            <span class="faq-a-indicator">A</span>
+            <div class="faq-answer-content" id="faq-prev-a">Answer preview will appear here...</div>
+          </div>
+        </div>
       </div>
+
       <div id="faq-status" style="display:none;margin-top:10px;padding:10px;border-radius:8px;font-size:13px"></div>
     </div>
     <div class="modal-footer">
       <button class="btn btn-secondary" onclick="closeModal('faq-modal')">Cancel</button>
       <button class="btn btn-primary" id="faq-submit-btn" onclick="submitFaq()">Save &amp; Vectorize &rarr;</button>
+    </div>
+  </div>
+</div>
+
+<!-- FAQ BATCH IMPORT MODAL -->
+<div id="faq-batch-modal" class="modal-backdrop" style="display:none" onclick="closeModal('faq-batch-modal')">
+  <div class="modal" style="max-width: 620px; width: 100%;" onclick="event.stopPropagation()">
+    <div class="modal-header">
+      <div class="modal-title">&#9889; Batch Import FAQs</div>
+      <button class="modal-close" onclick="closeModal('faq-batch-modal')">&#10005;</button>
+    </div>
+    <div class="modal-body">
+      <p style="font-size:12.5px; color:var(--text-muted); margin-bottom:12px;">
+        Upload a JSON file or paste a JSON array of FAQ objects with <code>category</code>, <code>question</code>, and <code>answer</code>.
+      </p>
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+        <label class="form-label" style="margin-bottom:0;">JSON Data</label>
+        <div style="display:flex; gap:6px;">
+          <button type="button" class="btn btn-secondary btn-sm" onclick="loadSampleFaqTemplate()">Load Template</button>
+          <button type="button" class="btn btn-secondary btn-sm" onclick="document.getElementById('faq-import-file').click()">&#128194; Upload .json</button>
+          <input type="file" id="faq-import-file" accept=".json" style="display:none;" onchange="handleFaqFileImport(event)" />
+        </div>
+      </div>
+      <textarea class="form-control" id="faq-batch-json" rows="9" style="font-family:'JetBrains Mono',monospace; font-size:12px;"
+        placeholder='[\n  {\n    "category": "academic",\n    "question": "What is the minimum attendance required?",\n    "answer": "Minimum 75% attendance is required to be eligible for end semester examinations."\n  }\n]'></textarea>
+      <div id="faq-batch-status" style="display:none;margin-top:10px;padding:10px;border-radius:8px;font-size:13px"></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" onclick="closeModal('faq-batch-modal')">Cancel</button>
+      <button class="btn btn-primary" id="faq-batch-submit-btn" onclick="submitBatchFaqs()">Import &amp; Ingest &rarr;</button>
     </div>
   </div>
 </div>
@@ -360,6 +599,35 @@
     <div class="modal-footer">
       <button class="btn btn-secondary" onclick="closeModal('confirm-modal')">Cancel</button>
       <button class="btn btn-danger" id="confirm-ok-btn">Delete &rarr;</button>
+    </div>
+  </div>
+</div>
+
+<!-- RENAME DOCUMENT MODAL -->
+<div id="rename-doc-modal" class="modal-backdrop" style="display:none" onclick="closeModal('rename-doc-modal')">
+  <div class="modal" style="max-width: 480px; width: 100%;" onclick="event.stopPropagation()">
+    <div class="modal-header">
+      <div class="modal-title" id="rename-doc-modal-title">&#9998; Rename Document</div>
+      <button class="modal-close" onclick="closeModal('rename-doc-modal')">&#10005;</button>
+    </div>
+    <div class="modal-body">
+      <input type="hidden" id="rename-doc-path" value="" />
+      <div class="form-group">
+        <label class="form-label">Current Filename</label>
+        <div id="rename-doc-current" style="font-family:'JetBrains Mono',monospace; font-size:12.5px; color:var(--text-muted); background:var(--bg-base); padding:8px 12px; border-radius:6px; border:1px solid var(--border-subtle); margin-bottom:12px;"></div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">New Filename <span style="color:#f87171">*</span></label>
+        <input class="form-control" id="rename-doc-new-name" type="text"
+          placeholder="e.g. scholarship_guidelines_2026.pdf"
+          onkeydown="if(event.key==='Enter') submitRenameDoc()" />
+        <div class="form-hint">The file will be renamed on disk and all vector chunks in ChromaDB will be updated immediately.</div>
+      </div>
+      <div id="rename-doc-status" style="display:none;margin-top:10px;padding:10px;border-radius:8px;font-size:13px"></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" onclick="closeModal('rename-doc-modal')">Cancel</button>
+      <button class="btn btn-primary" id="rename-doc-submit-btn" onclick="submitRenameDoc()">Rename &amp; Vectorize &rarr;</button>
     </div>
   </div>
 </div>
@@ -449,6 +717,101 @@
   </div>
 </div>
 
+<!-- CREATE / EDIT NOTICE MODAL -->
+<div id="notice-modal" class="modal-backdrop" style="display:none" onclick="closeModal('notice-modal')">
+  <div class="modal" style="max-width:640px" onclick="event.stopPropagation()">
+    <div class="modal-header">
+      <div class="modal-title" id="notice-modal-title">&#128227; Create Campus Notice</div>
+      <button class="modal-close" onclick="closeModal('notice-modal')">&#10005;</button>
+    </div>
+    <div class="modal-body">
+      <input type="hidden" id="notice-form-id" value="" />
+      
+      <div class="form-group">
+        <label class="form-label">Notice Title <span style="color:#f87171">*</span></label>
+        <input class="form-control" id="notice-form-title" type="text" placeholder="e.g. Online Fee Payment Gateway Maintenance" required />
+      </div>
+
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+        <div class="form-group">
+          <label class="form-label">Priority Level <span style="color:#f87171">*</span></label>
+          <select class="form-control" id="notice-form-priority">
+            <option value="urgent">&#128308; Urgent / Critical</option>
+            <option value="important" selected>&#128993; Important</option>
+            <option value="info">&#128309; Informational</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Category <span style="color:#f87171">*</span></label>
+          <select class="form-control" id="notice-form-category">
+            <option value="Fees & Accounts">Fees &amp; Accounts</option>
+            <option value="Examination">Examination</option>
+            <option value="Hostel & Mess">Hostel &amp; Mess</option>
+            <option value="Academic & Attendance">Academic &amp; Attendance</option>
+            <option value="IT & Infrastructure">IT &amp; Infrastructure</option>
+            <option value="Transportation">Transportation</option>
+            <option value="General">General</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label">Short Summary / Headline <span style="color:#f87171">*</span></label>
+        <input class="form-control" id="notice-form-summary" type="text" placeholder="One-line summary for student alerts & notice board card..." required />
+        <div class="form-hint">Displayed prominently on the front page and at the top of the request form.</div>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label">Full Details &amp; Guidance</label>
+        <textarea class="form-control" id="notice-form-content" rows="4" placeholder="Detailed instructions, expected resolution time, alternate steps, helpline contact, etc..."></textarea>
+      </div>
+
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+        <div class="form-group">
+          <label class="form-label">Affected Audience</label>
+          <input class="form-control" id="notice-form-audience" type="text" placeholder="e.g. All Students, Boys Hostels 1-5" value="All Students" />
+        </div>
+        <div class="form-group">
+          <label class="form-label">Valid Until / Expiry (Optional)</label>
+          <input class="form-control" id="notice-form-expires" type="date" />
+        </div>
+      </div>
+
+      <!-- RMS Interceptor Section -->
+      <div style="background:rgba(167,139,250,0.08);border:1px solid rgba(167,139,250,0.25);border-radius:8px;padding:14px;margin-top:8px">
+        <div style="display:flex;align-items:flex-start;gap:10px">
+          <input type="checkbox" id="notice-form-intercept" style="margin-top:3px;accent-color:#a78bfa;cursor:pointer" checked />
+          <div>
+            <label for="notice-form-intercept" style="font-weight:700;font-size:13px;color:#e6edf3;cursor:pointer">
+              &#128737; Intercept Redundant RMS Tickets
+            </label>
+            <div style="font-size:12px;color:var(--text-muted);margin-top:2px;line-height:1.4">
+              Instructs students directly on the front page: <em>"Issue already identified and in progress. Do not log an RMS ticket."</em>
+            </div>
+          </div>
+        </div>
+        <div class="form-group" style="margin-top:10px;margin-bottom:0">
+          <label class="form-label" style="font-size:12px">Matching RMS Category (to auto-intercept)</label>
+          <input class="form-control" id="notice-form-rms-category" type="text" placeholder="e.g. Fees & Accounts, Hostel, Examination" style="font-size:12px;padding:6px 10px" />
+        </div>
+      </div>
+
+      <div style="display:flex;align-items:center;gap:10px;margin-top:14px">
+        <input type="checkbox" id="notice-form-active" style="accent-color:var(--success);cursor:pointer" checked />
+        <label for="notice-form-active" style="font-size:13px;font-weight:600;color:var(--text-primary);cursor:pointer">
+          Publish immediately (Visible to students)
+        </label>
+      </div>
+
+      <div id="notice-form-error" style="display:none;margin-top:12px;color:#f87171;font-size:12.5px;padding:8px 12px;background:rgba(218,54,51,0.12);border-radius:6px"></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" onclick="closeModal('notice-modal')">Cancel</button>
+      <button class="btn btn-primary" id="notice-submit-btn" onclick="submitNotice()">Save &amp; Publish Notice</button>
+    </div>
+  </div>
+</div>
+
 <!-- REINDEX ALL PROGRESS MODAL -->
 <div id="reindex-modal" class="modal-backdrop" style="display:none">
   <div class="modal" style="max-width:480px">
@@ -521,6 +884,156 @@
 
 <div class="toast-container" id="toast-container"></div>
 
+<style>
+/* ── VS Code File Explorer ───────────────────────────────────────── */
+.kb-split-layout {
+  display: flex;
+  gap: 0;
+  overflow: hidden;
+}
+.file-explorer {
+  width: 260px;
+  min-width: 180px;
+  max-width: 420px;
+  background: #0d1117;
+  border-right: 1px solid #21262d;
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  resize: horizontal;
+  overflow: auto;
+  position: relative;
+  border-radius: 8px 0 0 8px;
+}
+.fe-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 10px 6px;
+  border-bottom: 1px solid #21262d;
+  flex-shrink: 0;
+}
+.fe-title {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #8b949e;
+  text-transform: uppercase;
+  letter-spacing: .06em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.fe-header-actions { display:flex; gap:2px; flex-shrink:0; }
+.fe-icon-btn {
+  background: none; border: none; cursor: pointer;
+  color: #8b949e; padding: 3px 5px; border-radius: 4px;
+  font-size: 13px; line-height: 1; transition: background .12s, color .12s;
+}
+.fe-icon-btn:hover { background: #21262d; color: #e6edf3; }
+.fe-search-bar {
+  padding: 6px 8px 4px;
+  border-bottom: 1px solid #161b22;
+  flex-shrink: 0;
+}
+.fe-search-bar input {
+  width: 100%; box-sizing: border-box;
+  background: #161b22; border: 1px solid #30363d;
+  border-radius: 4px; color: #e6edf3;
+  font-size: 11.5px; padding: 4px 8px;
+  outline: none; transition: border .15s;
+}
+.fe-search-bar input:focus { border-color: #d97706; }
+.fe-tree {
+  flex: 1;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 4px 0;
+  scrollbar-width: thin;
+  scrollbar-color: #30363d #0d1117;
+}
+.fe-tree::-webkit-scrollbar { width: 5px; }
+.fe-tree::-webkit-scrollbar-track { background: #0d1117; }
+.fe-tree::-webkit-scrollbar-thumb { background: #30363d; border-radius: 4px; }
+.fe-loading { padding: 16px; color: #8b949e; font-size: 12px; display:flex; align-items:center; gap:8px; }
+/* Tree rows */
+.fe-row {
+  display: flex;
+  align-items: center;
+  padding: 1px 0;
+  cursor: pointer;
+  user-select: none;
+  white-space: nowrap;
+  position: relative;
+  border-radius: 3px;
+}
+.fe-row:hover { background: #161b22; }
+.fe-row.selected { background: #1f3a4f !important; }
+.fe-row.fe-dragging-over { background: #1f3a4f; outline: 1px dashed #d97706; }
+.fe-indent { display: inline-block; width: 16px; flex-shrink:0; }
+.fe-chevron {
+  width: 16px; flex-shrink:0; text-align:center;
+  font-size: 9px; color: #8b949e; transition: transform .15s;
+  display: inline-flex; align-items: center; justify-content: center;
+}
+.fe-chevron.open { transform: rotate(90deg); }
+.fe-icon { font-size: 13px; margin-right: 5px; flex-shrink:0; }
+.fe-name {
+  flex: 1; font-size: 12.5px; color: #c9d1d9;
+  overflow: hidden; text-overflow: ellipsis;
+  padding: 2px 0;
+}
+.fe-row:hover .fe-name { color: #e6edf3; }
+.fe-name-input {
+  flex:1; background:#0d1117; border:1px solid #d97706;
+  color:#e6edf3; font-size:12px; padding:1px 4px; border-radius:3px;
+  outline:none; min-width:60px;
+}
+.fe-badge {
+  font-size: 9.5px; font-weight:700; padding: 1px 5px;
+  border-radius: 10px; flex-shrink:0; margin-right:6px;
+  line-height: 1.4;
+}
+.fe-badge-ok { background:rgba(35,134,54,.25); color:#3fb950; }
+.fe-badge-warn { background:rgba(210,105,6,.2); color:#f0883e; }
+.fe-badge-cnt { background:rgba(100,116,139,.15); color:#8b949e; }
+/* Context menu */
+.fe-context-menu {
+  position: fixed; z-index: 9999;
+  background: #161b22; border: 1px solid #30363d;
+  border-radius: 6px; padding: 4px 0;
+  box-shadow: 0 8px 24px rgba(0,0,0,.5);
+  min-width: 180px;
+}
+.fe-cm-item {
+  padding: 7px 14px; font-size: 12.5px; color: #c9d1d9;
+  cursor: pointer; display:flex; align-items:center; gap:7px;
+}
+.fe-cm-item:hover { background:#21262d; color:#e6edf3; }
+.fe-cm-danger { color:#f87171 !important; }
+.fe-cm-danger:hover { background:rgba(248,113,113,.1) !important; }
+.fe-cm-divider { border-top: 1px solid #30363d; margin: 3px 0; }
+/* Resizer */
+.fe-resizer {
+  width: 4px; background: #21262d; cursor: col-resize;
+  flex-shrink:0; transition: background .15s; position:relative;
+}
+.fe-resizer:hover, .fe-resizer.dragging { background:#d97706; }
+/* KB Main */
+.kb-main-content {
+  flex:1; overflow-y:auto; padding: 0 16px 16px;
+  display:flex; flex-direction:column; gap:0;
+}
+.kb-main-content .page-header { padding-top: 16px; margin-bottom: 12px; }
+.kb-main-content .stat-grid { margin-bottom: 16px; }
+/* Drop zone on folder row */
+@keyframes fe-pulse { 0%,100%{opacity:1} 50%{opacity:.6} }
+.fe-drop-hint { animation: fe-pulse 1.2s ease infinite; }
+/* KB tab fills full height */
+#tab-kb { display: flex; flex-direction: column; flex: 1; overflow: hidden; }
+.kb-split-layout { flex: 1; min-height: 0; }
+
+</style>
+
 <script>
 'use strict';
 
@@ -529,11 +1042,25 @@ let ADMIN_KEY = '';
 let ADMIN_JWT = '';
 let allDocuments = [];
 let allFaqs = [];
+let faqSearchQuery = '';
+let faqSelectedCategory = '';
+let faqSortMode = 'newest';
+let faqViewMode = 'cards';
+let faqExpandedAnswers = new Set();
+let faqGroupCollapsed = new Set();
 let allCategories = [];
 let latestKnowledgeGaps = [];
 let docStatusFilter = 'all';
 let analyticsDaysFilter = null;
 let selectedUploadFile = null;
+
+// ── File Explorer State
+let feTree = [];           // full tree from API
+let feExpanded = new Set(); // set of folder paths that are open
+let feSelected = null;     // currently selected path
+let feContextTarget = null;// node for context menu
+let feFilterText = '';     // search filter
+let feUploadTargetPath = null; // folder path for next upload
 
 // ── Auth
 document.getElementById('login-form').addEventListener('submit', async (e) => {
@@ -636,10 +1163,13 @@ async function api(method, path, body = null, isFormData = false) {
 function switchTab(tab) {
   document.querySelectorAll('.tab-panel').forEach(el => el.style.display = 'none');
   document.querySelectorAll('.nav-item').forEach(el => el.classList.remove('active'));
-  document.getElementById('tab-' + tab).style.display = '';
+  const panel = document.getElementById('tab-' + tab);
+  // KB tab uses flex for the split layout
+  panel.style.display = (tab === 'kb') ? 'flex' : '';
   document.querySelector('[data-tab="' + tab + '"]').classList.add('active');
-  if (tab === 'kb')        refreshDocuments();
+  if (tab === 'kb')        { refreshDocuments(); loadFileTree(); }
   if (tab === 'faq')       refreshFaqs();
+  if (tab === 'notices')   refreshNotices();
   if (tab === 'analytics') refreshAnalytics();
   if (tab === 'audit')     refreshAudit();
 }
@@ -656,6 +1186,458 @@ async function loadInitialData() {
   } catch (ex) {
     toast('Could not load initial data: ' + ex.message, 'error');
   }
+  // Load notices count badge
+  refreshNoticesBadge();
+  // Load the VS Code file tree in parallel
+  loadFileTree();
+  setupExplorerResizer();
+  // Dismiss context menu on outside click
+  document.addEventListener('click', (e) => {
+    const menu = document.getElementById('fe-context-menu');
+    if (menu && !menu.contains(e.target)) menu.style.display = 'none';
+  });
+}
+
+// ══════════════════════════════════════════════════════════════════
+// VS Code File Explorer
+// ══════════════════════════════════════════════════════════════════
+
+async function loadFileTree() {
+  const treeEl = document.getElementById('fe-tree');
+  if (!treeEl) return;
+  treeEl.innerHTML = '<div class="fe-loading"><span class="spinner"></span>&nbsp;Loading...</div>';
+  try {
+    const data = await api('GET', '/api/admin/filetree');
+    feTree = data.tree || [];
+    // Auto-expand top-level folders
+    feTree.forEach(n => { if (n.type === 'folder') feExpanded.add(n.path); });
+    renderFileTree();
+  } catch (ex) {
+    treeEl.innerHTML = '<div class="fe-loading" style="color:#f87171">&#10005; ' + esc(ex.message) + '</div>';
+  }
+}
+
+function explorerFilter(val) {
+  feFilterText = val.trim().toLowerCase();
+  renderFileTree();
+}
+
+function explorerCollapseAll() {
+  feExpanded.clear();
+  renderFileTree();
+}
+
+function renderFileTree() {
+  const treeEl = document.getElementById('fe-tree');
+  if (!treeEl) return;
+  if (!feTree.length) {
+    treeEl.innerHTML = '<div class="fe-loading" style="color:#8b949e">&#128193; No folders yet. Click &#128193; to create one.</div>';
+    return;
+  }
+  const html = [];
+  feTree.forEach(node => renderTreeNode(node, 0, html));
+  treeEl.innerHTML = html.join('');
+}
+
+function nodeVisible(node) {
+  if (!feFilterText) return true;
+  if (node.name.toLowerCase().includes(feFilterText)) return true;
+  if (node.type === 'folder' && node.children) {
+    return node.children.some(c => nodeVisible(c));
+  }
+  return false;
+}
+
+function renderTreeNode(node, depth, html) {
+  if (!nodeVisible(node)) return;
+
+  const indent = depth * 16;
+  const isSelected = feSelected === node.path;
+  const isExpanded = feExpanded.has(node.path);
+
+  if (node.type === 'folder') {
+    const chevron = node.children && node.children.length > 0
+      ? `<span class="fe-chevron ${isExpanded ? 'open' : ''}">&#9654;</span>`
+      : `<span class="fe-chevron"></span>`;
+    const badge = node.file_count > 0
+      ? `<span class="fe-badge fe-badge-cnt">${node.file_count}</span>`
+      : '';
+    html.push(
+      `<div class="fe-row${isSelected ? ' selected' : ''}" ` +
+      `data-path="${esc(node.path)}" data-type="folder" data-name="${esc(node.name)}" ` +
+      `onclick="feClickFolder('${esc(node.path)}')" ` +
+      `oncontextmenu="feContextMenu(event,'${esc(node.path)}','folder','${esc(node.name)}')" ` +
+      `ondragover="feDragOver(event,'${esc(node.path)}')" ondragleave="feDragLeave(event)" ondrop="feDrop(event,'${esc(node.path)}')" ` +
+      `style="padding-left:${indent}px"` +
+      `>` +
+      chevron +
+      `<span class="fe-icon">&#128193;</span>` +
+      `<span class="fe-name">${esc(node.name)}</span>` +
+      badge +
+      `</div>`
+    );
+    if (isExpanded && node.children) {
+      node.children.forEach(child => renderTreeNode(child, depth + 1, html));
+    }
+  } else {
+    // File node
+    const ext = node.name.split('.').pop().toUpperCase();
+    const icon = { PDF:'&#128196;', DOCX:'&#128196;', DOC:'&#128196;', XLSX:'&#128200;', PPTX:'&#128202;', TXT:'&#128203;', HTML:'&#127760;' }[ext] || '&#128196;';
+    const badge = node.supported
+      ? (node.in_vector_db
+          ? `<span class="fe-badge fe-badge-ok">&#10003;</span>`
+          : `<span class="fe-badge fe-badge-warn">&#9888;</span>`)
+      : '';
+    html.push(
+      `<div class="fe-row${isSelected ? ' selected' : ''}" ` +
+      `data-path="${esc(node.path)}" data-type="file" data-name="${esc(node.name)}" ` +
+      `onclick="feClickFile('${esc(node.path)}','${esc(node.name)}')" ` +
+      `oncontextmenu="feContextMenu(event,'${esc(node.path)}','file','${esc(node.name)}')" ` +
+      `draggable="true" ondragstart="feDragStart(event,'${esc(node.path)}','${esc(node.name)}')" ` +
+      `style="padding-left:${indent + 16}px"` +
+      `>` +
+      `<span class="fe-icon">${icon}</span>` +
+      `<span class="fe-name" title="${esc(node.name)}">${esc(node.name)}</span>` +
+      badge +
+      `</div>`
+    );
+  }
+}
+
+// ── Folder click: expand/collapse + filter table
+function feClickFolder(path) {
+  if (feExpanded.has(path)) {
+    feExpanded.delete(path);
+  } else {
+    feExpanded.add(path);
+  }
+  feSelected = path;
+  // Filter document table by this folder name (last segment)
+  const folderName = path.split(/[\\/]/).pop();
+  const sel = document.getElementById('doc-category-filter');
+  if (sel) { sel.value = folderName; }
+  refreshDocuments();
+  const breadcrumb = document.getElementById('kb-breadcrumb');
+  if (breadcrumb) breadcrumb.textContent = '\uD83D\uDCC1 ' + path.replace(/[\\/]/g, ' › ');
+  renderFileTree();
+}
+
+// ── File click: select + scroll table to file
+function feClickFile(path, name) {
+  feSelected = path;
+  renderFileTree();
+  // Highlight the file row in table
+  const rows = document.querySelectorAll('#docs-tbody tr');
+  rows.forEach(r => r.style.background = '');
+  rows.forEach(r => {
+    const link = r.querySelector('a');
+    if (link && link.textContent.trim().includes(name)) {
+      r.style.background = 'rgba(217,119,6,.10)';
+      r.scrollIntoView({ behavior:'smooth', block:'nearest' });
+    }
+  });
+}
+
+// ── Drag & Drop: drag file to folder
+let feDraggedName = '';
+let feDraggedPath = '';
+
+function feDragStart(e, path, name) {
+  feDraggedPath = path;
+  feDraggedName = name;
+  e.dataTransfer.setData('text/plain', path);
+  e.dataTransfer.effectAllowed = 'move';
+}
+
+function feDragOver(e, folderPath) {
+  e.preventDefault();
+  e.stopPropagation();
+  e.dataTransfer.dropEffect = 'move';
+  document.querySelectorAll('.fe-row').forEach(r => r.classList.remove('fe-dragging-over'));
+  const row = document.querySelector(`[data-path="${folderPath}"][data-type="folder"]`);
+  if (row) row.classList.add('fe-dragging-over');
+}
+
+function feDragLeave(e) {
+  document.querySelectorAll('.fe-row').forEach(r => r.classList.remove('fe-dragging-over'));
+}
+
+function feDragOverTree(e) {
+  if (e.target.id === 'fe-tree' || e.target.classList.contains('fe-tree')) {
+    e.preventDefault();
+    e.dataTransfer.dropEffect = 'move';
+  }
+}
+
+function feDropTree(e) {
+  if (e.target.id === 'fe-tree' || e.target.classList.contains('fe-tree')) {
+    feDrop(e, '');
+  }
+}
+
+async function feDrop(e, targetFolder) {
+  e.preventDefault();
+  e.stopPropagation();
+  document.querySelectorAll('.fe-row').forEach(r => r.classList.remove('fe-dragging-over'));
+  if (!feDraggedName || !feDraggedPath) return;
+
+  const srcPath = feDraggedPath;
+  const fileName = feDraggedName;
+  feDraggedPath = '';
+  feDraggedName = '';
+
+  await executeMoveFile(srcPath, targetFolder, fileName);
+}
+
+async function executeMoveFile(sourcePath, targetFolder, fileName) {
+  const normSrc = sourcePath.replace(/\\/g, '/');
+  const srcFolder = normSrc.split('/').slice(0, -1).join('/');
+  const normTarget = (targetFolder || '').replace(/\\/g, '/');
+
+  if (srcFolder.toLowerCase() === normTarget.toLowerCase()) {
+    toast(`"${fileName}" is already in "${normTarget || 'root'}".`, 'info');
+    return;
+  }
+
+  toast(`Moving "${fileName}" to "${normTarget || 'root'}"...`, 'info');
+  try {
+    const res = await api('POST', '/api/admin/documents/move', {
+      source_path: sourcePath,
+      target_folder: targetFolder,
+    });
+
+    if (res.status === 'noop') {
+      toast(res.message, 'info');
+      return;
+    }
+
+    toast(`Moved "${res.filename}" to folder "${res.new_category}" (${res.chunks_added} chunks vectorized).`, 'success');
+    if (targetFolder) feExpanded.add(targetFolder);
+    await loadFileTree();
+    await refreshDocuments();
+  } catch (ex) {
+    toast('Move failed: ' + ex.message, 'error');
+  }
+}
+
+// ── Context Menu
+let feCtxPath = '', feCtxType = '', feCtxName = '';
+function feContextMenu(e, path, type, name) {
+  e.preventDefault(); e.stopPropagation();
+  feCtxPath = path; feCtxType = type; feCtxName = name;
+  const menu = document.getElementById('fe-context-menu');
+  const newFolderItem = document.getElementById('fe-cm-new-folder');
+  const uploadItem = document.getElementById('fe-cm-upload');
+  const renameItem = document.getElementById('fe-cm-rename');
+  const deleteItem = document.getElementById('fe-cm-delete');
+  const divider = document.getElementById('fe-cm-divider');
+  if (type === 'file') {
+    newFolderItem.style.display = 'none';
+    uploadItem.style.display = 'none';
+    divider.style.display = 'none';
+    renameItem.style.display = 'flex';
+    renameItem.textContent = '\u270F\uFE0F Rename File';
+    deleteItem.textContent = '\uD83D\uDDD1\uFE0F Delete File';
+  } else {
+    newFolderItem.style.display = 'flex';
+    uploadItem.style.display = 'flex';
+    divider.style.display = 'block';
+    renameItem.style.display = 'flex';
+    renameItem.textContent = '\u270F\uFE0F Rename Folder';
+    deleteItem.textContent = '\uD83D\uDDD1\uFE0F Delete Folder';
+  }
+  menu.style.display = 'block';
+  const vw = window.innerWidth, vh = window.innerHeight;
+  let x = e.clientX, y = e.clientY;
+  if (x + 200 > vw) x = vw - 200;
+  if (y + menu.offsetHeight + 20 > vh) y = vh - menu.offsetHeight - 20;
+  menu.style.left = x + 'px'; menu.style.top = y + 'px';
+}
+
+async function feContextNewFolder() {
+  document.getElementById('fe-context-menu').style.display = 'none';
+  const name = prompt(`New folder inside "${feCtxPath}"`+':', 'new_folder');
+  if (!name || !name.trim()) return;
+  const fullPath = feCtxPath + '/' + name.trim();
+  try {
+    await api('POST', '/api/admin/folders', { path: fullPath });
+    toast('Folder created: ' + fullPath, 'success');
+    feExpanded.add(feCtxPath);
+    await loadFileTree();
+  } catch(ex) { toast('Create folder failed: ' + ex.message, 'error'); }
+}
+
+function feContextUpload() {
+  document.getElementById('fe-context-menu').style.display = 'none';
+  explorerUploadTo(feCtxPath);
+}
+
+async function feContextRename() {
+  document.getElementById('fe-context-menu').style.display = 'none';
+  if (feCtxType === 'folder') {
+    const newName = prompt('Rename folder "' + feCtxName + '" to:', feCtxName);
+    if (!newName || newName.trim() === feCtxName) return;
+    try {
+      await api('PUT', '/api/admin/categories/' + encodeURIComponent(feCtxName), { new_name: newName.trim() });
+      toast('Folder renamed to "' + newName.trim() + '".', 'success');
+      await loadFileTree(); await refreshDocuments();
+    } catch(ex) { toast('Rename failed: ' + ex.message, 'error'); }
+  } else {
+    openRenameDocModal(feCtxPath, feCtxName);
+  }
+}
+
+function openRenameDocModal(path, name) {
+  const modal = document.getElementById('rename-doc-modal');
+  const pathInput = document.getElementById('rename-doc-path');
+  const curDiv = document.getElementById('rename-doc-current');
+  const newNameInput = document.getElementById('rename-doc-new-name');
+  const statusDiv = document.getElementById('rename-doc-status');
+  const submitBtn = document.getElementById('rename-doc-submit-btn');
+
+  if (!modal) return;
+  pathInput.value = path;
+  curDiv.textContent = name;
+  newNameInput.value = name;
+  statusDiv.style.display = 'none';
+  submitBtn.disabled = false;
+  submitBtn.textContent = 'Rename & Vectorize \u2192';
+
+  modal.style.display = 'flex';
+
+  setTimeout(() => {
+    newNameInput.focus();
+    const lastDot = name.lastIndexOf('.');
+    if (lastDot > 0) {
+      newNameInput.setSelectionRange(0, lastDot);
+    } else {
+      newNameInput.select();
+    }
+  }, 100);
+}
+
+async function submitRenameDoc() {
+  const sourcePath = document.getElementById('rename-doc-path').value.trim();
+  const currentName = document.getElementById('rename-doc-current').textContent.trim();
+  const newName = document.getElementById('rename-doc-new-name').value.trim();
+  const statusDiv = document.getElementById('rename-doc-status');
+  const submitBtn = document.getElementById('rename-doc-submit-btn');
+
+  if (!newName) {
+    toast('Please enter a new filename.', 'error');
+    return;
+  }
+  if (newName === currentName) {
+    closeModal('rename-doc-modal');
+    return;
+  }
+
+  submitBtn.disabled = true;
+  submitBtn.textContent = 'Renaming & Vectorizing...';
+  statusDiv.style.cssText = 'display:block;background:var(--info-light);color:#60a5fa;padding:10px;border-radius:8px;font-size:13px;';
+  statusDiv.textContent = 'Renaming document and updating ChromaDB vector chunks...';
+
+  try {
+    const res = await api('POST', '/api/admin/documents/rename', {
+      source_path: sourcePath,
+      new_filename: newName,
+    });
+
+    if (res.status === 'noop') {
+      toast('Filename unchanged.', 'info');
+      closeModal('rename-doc-modal');
+      return;
+    }
+
+    statusDiv.style.cssText = 'display:block;background:rgba(35,134,54,.15);color:var(--success-text);padding:10px;border-radius:8px;font-size:13px;';
+    statusDiv.textContent = `Renamed to "${res.new_filename}" (${res.chunks_added} vector chunks created).`;
+    toast(`Document renamed to "${res.new_filename}".`, 'success');
+
+    setTimeout(async () => {
+      closeModal('rename-doc-modal');
+      await loadFileTree();
+      await refreshDocuments();
+    }, 1000);
+  } catch (ex) {
+    statusDiv.style.cssText = 'display:block;background:var(--danger-light);color:#f87171;padding:10px;border-radius:8px;font-size:13px;';
+    statusDiv.textContent = 'Error: ' + ex.message;
+    toast('Rename failed: ' + ex.message, 'error');
+    submitBtn.disabled = false;
+    submitBtn.textContent = 'Rename & Vectorize \u2192';
+  }
+}
+
+function feContextDelete() {
+  document.getElementById('fe-context-menu').style.display = 'none';
+  if (feCtxType === 'file') {
+    confirmDeleteDoc(feCtxName, feCtxPath.split(/[\\/]/)[0] || feCtxPath);
+  } else {
+    // Count children
+    const node = findNodeByPath(feTree, feCtxPath);
+    const fc = node ? node.file_count : 0;
+    confirmDeleteCategory(feCtxName, fc);
+  }
+}
+
+function findNodeByPath(nodes, path) {
+  for (const n of nodes) {
+    if (n.path === path) return n;
+    if (n.type === 'folder' && n.children) {
+      const found = findNodeByPath(n.children, path);
+      if (found) return found;
+    }
+  }
+  return null;
+}
+
+// ── New root folder from header button
+async function explorerNewRootFolder() {
+  const name = prompt('New top-level folder name:', 'new_category');
+  if (!name || !name.trim()) return;
+  try {
+    await api('POST', '/api/admin/folders', { path: name.trim() });
+    toast('Folder "' + name.trim() + '" created.', 'success');
+    await loadFileTree(); await refreshDocuments();
+  } catch(ex) { toast('Create failed: ' + ex.message, 'error'); }
+}
+
+// ── Upload to specific folder
+function explorerUploadTo(folderPath) {
+  feUploadTargetPath = folderPath;
+  openUploadModal();
+  if (folderPath) {
+    const catSelect = document.getElementById('upload-category');
+    if (catSelect) {
+      // Try to set the folder's top-level category
+      const topLevel = folderPath.split(/[\\/]/)[0];
+      catSelect.value = topLevel;
+      if (!catSelect.value) catSelect.value = '';
+    }
+  }
+}
+
+// ── Resizer for file explorer panel
+function setupExplorerResizer() {
+  const panel = document.getElementById('file-explorer-panel');
+  if (!panel) return;
+  let isResizing = false, startX = 0, startW = 0;
+  panel.addEventListener('mousedown', (e) => {
+    // Only trigger on right edge (last 6px)
+    const rect = panel.getBoundingClientRect();
+    if (e.clientX >= rect.right - 6 && e.clientX <= rect.right + 2) {
+      isResizing = true; startX = e.clientX; startW = panel.offsetWidth;
+      document.body.style.cursor = 'col-resize';
+      document.body.style.userSelect = 'none';
+    }
+  });
+  document.addEventListener('mousemove', (e) => {
+    if (!isResizing) return;
+    const newW = Math.max(180, Math.min(520, startW + (e.clientX - startX)));
+    panel.style.width = newW + 'px';
+  });
+  document.addEventListener('mouseup', () => {
+    if (isResizing) { isResizing = false; document.body.style.cursor = ''; document.body.style.userSelect = ''; }
+  });
 }
 
 function populateCategorySelects(categories) {
@@ -788,6 +1770,7 @@ function renderDocuments() {
       '<td><span class="chunk-pill ' + (doc.chunk_count === 0 ? 'warning' : '') + '">' + doc.chunk_count + '</span></td>' +
       '<td class="td-actions">' +
         (!isIndexed ? '<button class="btn btn-warning-sm btn-sm" data-fn="' + esc(doc.filename) + '" onclick="reingestDoc(this.dataset.fn)" title="Re-ingest this file into vector database">&#9889; Re-ingest</button>' : '') +
+        '<button class="btn btn-ghost btn-sm" data-fn="' + esc(doc.filename) + '" onclick="openRenameDocModal(this.dataset.fn, this.dataset.fn)" title="Rename document">&#9998; Rename</button>' +
         '<button class="btn btn-ghost btn-sm" data-fn="' + esc(doc.filename) + '" onclick="openReplaceInput(this.dataset.fn)">&#9851; Replace</button>' +
         '<button class="btn btn-danger btn-sm" data-fn="' + esc(doc.filename) + '" data-cat="' + esc(doc.category) + '" onclick="confirmDeleteDoc(this.dataset.fn, this.dataset.cat)">&#128465; Delete</button>' +
       '</td></tr>';
@@ -843,6 +1826,7 @@ async function deleteDocument(filename) {
     const data = await api('DELETE', '/api/admin/documents/' + encodeURIComponent(filename));
     toast('Deleted "' + filename + '" -- ' + data.chunks_deleted + ' chunks removed.', 'success');
     refreshDocuments();
+    loadFileTree();
   } catch (ex) { toast('Delete failed: ' + ex.message, 'error'); }
 }
 
@@ -990,6 +1974,7 @@ async function submitUpload() {
     setTimeout(() => {
       closeModal('upload-modal');
       refreshDocuments();
+      loadFileTree();
     }, 1800);
   } catch (ex) {
     if (uploadTimerInterval) { clearInterval(uploadTimerInterval); uploadTimerInterval = null; }
@@ -1009,93 +1994,632 @@ async function submitUpload() {
   }
 }
 
-// ── FAQ Tab
+// ── FAQ Knowledge Manager Tab
 async function refreshFaqs() {
-  const catFilter = (document.getElementById('faq-category-filter') || {}).value || '';
-  const url = '/api/admin/faqs' + (catFilter ? '?category=' + catFilter : '');
   const container = document.getElementById('faq-list-container');
-  container.innerHTML = '<div class="loading-row"><span class="spinner"></span>&nbsp;Loading FAQs...</div>';
+  if (container) {
+    container.innerHTML = '<div class="loading-row"><span class="spinner"></span>&nbsp;Loading FAQs...</div>';
+  }
   try {
-    const data = await api('GET', url);
+    const data = await api('GET', '/api/admin/faqs');
     allFaqs = data.faqs || [];
     allCategories = data.categories || [];
     populateCategorySelects(allCategories);
+
+    // Update summary stats
+    setText('faq-stat-total', allFaqs.length);
     setText('nav-faq-count', allFaqs.length);
+
+    const uniqueCats = new Set(allFaqs.map(f => (f.category || '').toLowerCase()).filter(Boolean));
+    setText('faq-stat-cats', uniqueCats.size);
+    setText('faq-stat-sync', 'Synced (' + allFaqs.length + ')');
+
+    // Populate FAQ category select dropdown in filter bar
+    const faqCatFilter = document.getElementById('faq-category-filter');
+    if (faqCatFilter) {
+      const currentVal = faqSelectedCategory;
+      let optHtml = '<option value="">All Categories</option>';
+      allCategories.forEach(c => {
+        const count = allFaqs.filter(f => (f.category || '').toLowerCase() === c.toLowerCase()).length;
+        optHtml += '<option value="' + esc(c) + '">' + esc(c) + ' (' + count + ')</option>';
+      });
+      faqCatFilter.innerHTML = optHtml;
+      faqCatFilter.value = currentVal;
+    }
+
+    // Render quick category pills ribbon
+    renderFaqCategoryPills();
+
+    // Render cards
     renderFaqs();
   } catch (ex) {
-    container.innerHTML = '<div style="color:#f87171;padding:16px">Error: ' + esc(ex.message) + '</div>';
+    if (container) {
+      container.innerHTML = '<div style="color:#f87171;padding:16px">Error loading FAQs: ' + esc(ex.message) + '</div>';
+    }
   }
+}
+
+function renderFaqCategoryPills() {
+  const ribbon = document.getElementById('faq-category-pills');
+  if (!ribbon) return;
+
+  const catCounts = {};
+  allFaqs.forEach(f => {
+    const cat = (f.category || 'general').toLowerCase();
+    catCounts[cat] = (catCounts[cat] || 0) + 1;
+  });
+
+  let html = '<button class="faq-cat-pill ' + (!faqSelectedCategory ? 'active' : '') + '" onclick="selectFaqCategoryPill(\'\')">' +
+    'All <span class="pill-count">' + allFaqs.length + '</span>' +
+    '</button>';
+
+  allCategories.forEach(cat => {
+    const count = catCounts[cat.toLowerCase()] || 0;
+    const isActive = faqSelectedCategory.toLowerCase() === cat.toLowerCase();
+    html += '<button class="faq-cat-pill ' + (isActive ? 'active' : '') + '" onclick="selectFaqCategoryPill(\'' + esc(cat) + '\')">' +
+      esc(cat) + ' <span class="pill-count">' + count + '</span>' +
+      '</button>';
+  });
+
+  ribbon.innerHTML = html;
+}
+
+function selectFaqCategoryPill(cat) {
+  faqSelectedCategory = cat;
+  const sel = document.getElementById('faq-category-filter');
+  if (sel) sel.value = cat;
+  renderFaqCategoryPills();
+  renderFaqs();
+}
+
+function onFaqCategoryDropdownChange() {
+  const sel = document.getElementById('faq-category-filter');
+  faqSelectedCategory = sel ? sel.value : '';
+  renderFaqCategoryPills();
+  renderFaqs();
+}
+
+function onFaqSearchInput() {
+  const input = document.getElementById('faq-search-filter');
+  faqSearchQuery = input ? input.value.trim() : '';
+  const clearBtn = document.getElementById('faq-search-clear');
+  if (clearBtn) clearBtn.style.display = faqSearchQuery ? 'block' : 'none';
+  renderFaqs();
+}
+
+function clearFaqSearch() {
+  const input = document.getElementById('faq-search-filter');
+  if (input) input.value = '';
+  faqSearchQuery = '';
+  const clearBtn = document.getElementById('faq-search-clear');
+  if (clearBtn) clearBtn.style.display = 'none';
+  renderFaqs();
+}
+
+function onFaqSortChange() {
+  const sel = document.getElementById('faq-sort-select');
+  faqSortMode = sel ? sel.value : 'newest';
+  renderFaqs();
+}
+
+function setFaqViewMode(mode) {
+  faqViewMode = mode;
+  const cardsBtn = document.getElementById('faq-view-cards');
+  const groupBtn = document.getElementById('faq-view-grouped');
+  if (cardsBtn) cardsBtn.classList.toggle('active', mode === 'cards');
+  if (groupBtn) groupBtn.classList.toggle('active', mode === 'grouped');
+  renderFaqs();
+}
+
+function toggleFaqAnswer(faqId) {
+  if (faqExpandedAnswers.has(faqId)) {
+    faqExpandedAnswers.delete(faqId);
+  } else {
+    faqExpandedAnswers.add(faqId);
+  }
+  renderFaqs();
+}
+
+function toggleCategoryGroup(cat) {
+  if (faqGroupCollapsed.has(cat)) {
+    faqGroupCollapsed.delete(cat);
+  } else {
+    faqGroupCollapsed.add(cat);
+  }
+  renderFaqs();
+}
+
+function highlightFaqText(text, query) {
+  if (!text) return '';
+  const safeText = esc(text);
+  if (!query) return safeText;
+  const qSafe = query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const regex = new RegExp('(' + qSafe + ')', 'gi');
+  return safeText.replace(regex, '<mark class="search-hl">$1</mark>');
 }
 
 function renderFaqs() {
   const container = document.getElementById('faq-list-container');
-  if (!allFaqs.length) {
-    container.innerHTML = '<div class="empty-state"><div class="empty-state-icon">&#128221;</div><h4>No FAQ entries yet</h4><p>Click "Add FAQ Entry" to add a Q&amp;A pair to a category.</p></div>';
+  if (!container) return;
+
+  // Filter
+  const q = faqSearchQuery.toLowerCase();
+  const catFilter = faqSelectedCategory.toLowerCase();
+
+  const filtered = allFaqs.filter(faq => {
+    if (catFilter && (faq.category || '').toLowerCase() !== catFilter) return false;
+    if (q) {
+      const matchQ = (faq.question || '').toLowerCase().includes(q);
+      const matchA = (faq.answer || '').toLowerCase().includes(q);
+      const matchId = (faq.faq_id || '').toLowerCase().includes(q);
+      const matchCat = (faq.category || '').toLowerCase().includes(q);
+      if (!matchQ && !matchA && !matchId && !matchCat) return false;
+    }
+    return true;
+  });
+
+  // Sort
+  filtered.sort((a, b) => {
+    if (faqSortMode === 'newest') {
+      return (b.created_at || '').localeCompare(a.created_at || '');
+    } else if (faqSortMode === 'oldest') {
+      return (a.created_at || '').localeCompare(b.created_at || '');
+    } else if (faqSortMode === 'alpha-q') {
+      return (a.question || '').localeCompare(b.question || '');
+    } else if (faqSortMode === 'category') {
+      return (a.category || '').localeCompare(b.category || '');
+    }
+    return 0;
+  });
+
+  setText('faq-stat-shown', filtered.length);
+
+  if (!filtered.length) {
+    if (allFaqs.length === 0) {
+      container.innerHTML = '<div class="empty-state">' +
+        '<div class="empty-state-icon">&#128221;</div>' +
+        '<h4>No FAQ entries yet</h4>' +
+        '<p>Add Q&amp;A pairs directly to policy categories. They are instantly vectorized into ChromaDB for high-confidence AI answers.</p>' +
+        '<div style="margin-top:14px; display:flex; gap:10px; justify-content:center;">' +
+        '<button class="btn btn-primary" onclick="openFaqModal(\'create\')">+ Add First FAQ</button>' +
+        '<button class="btn btn-secondary" onclick="openFaqBatchModal()">&#9889; Batch Import</button>' +
+        '</div></div>';
+    } else {
+      container.innerHTML = '<div class="empty-state">' +
+        '<div class="empty-state-icon">&#128269;</div>' +
+        '<h4>No matching FAQs found</h4>' +
+        '<p>No FAQ entries match your current search query "' + esc(faqSearchQuery) + '" or category filter.</p>' +
+        '<div style="margin-top:14px; display:flex; gap:10px; justify-content:center;">' +
+        '<button class="btn btn-secondary" onclick="clearFaqSearch(); selectFaqCategoryPill(\'\');">&#8635; Clear Filters</button>' +
+        '<button class="btn btn-primary" onclick="openFaqModal(\'create\')">+ Add New FAQ</button>' +
+        '</div></div>';
+    }
     return;
   }
-  container.innerHTML = '<div class="faq-list">' + allFaqs.map(faq =>
-    '<div class="faq-card">' +
-    '<div class="faq-body">' +
-    '<div class="faq-id">' + esc(faq.faq_id) + ' &middot; ' + esc(faq.category) + '</div>' +
-    '<div class="faq-question">Q: ' + esc(faq.question) + '</div>' +
-    '<div class="faq-answer">A: ' + esc(faq.answer) + '</div>' +
-    '<div class="faq-meta">Added: ' + (faq.created_at ? new Date(faq.created_at).toLocaleString('en-IN') : '--') + '</div>' +
-    '</div>' +
-    '<div class="faq-actions">' +
-    '<button class="btn btn-danger btn-sm" data-id="' + esc(faq.faq_id) + '" data-cat="' + esc(faq.category) + '" onclick="confirmDeleteFaq(this.dataset.id, this.dataset.cat)">&#128465; Delete</button>' +
-    '</div></div>'
-  ).join('') + '</div>';
+
+  // Helper to render a single FAQ card HTML
+  function renderSingleCard(faq) {
+    const isExpanded = faqExpandedAnswers.has(faq.faq_id);
+    const answerRaw = faq.answer || '';
+    const needsTruncate = answerRaw.length > 220 && !faqSearchQuery;
+    let answerDisplay = '';
+
+    if (needsTruncate && !isExpanded) {
+      const truncated = answerRaw.slice(0, 220);
+      answerDisplay = highlightFaqText(truncated, faqSearchQuery) + '... ' +
+        '<button class="faq-expand-btn" onclick="toggleFaqAnswer(\'' + esc(faq.faq_id) + '\')">Show more &#9662;</button>';
+    } else {
+      answerDisplay = highlightFaqText(answerRaw, faqSearchQuery);
+      if (needsTruncate && isExpanded) {
+        answerDisplay += ' <button class="faq-expand-btn" onclick="toggleFaqAnswer(\'' + esc(faq.faq_id) + '\')">Show less &#9652;</button>';
+      }
+    }
+
+    const dateStr = faq.created_at ? new Date(faq.created_at).toLocaleDateString('en-IN', {
+      day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit'
+    }) : '--';
+
+    return '<div class="faq-card" id="card-' + esc(faq.faq_id) + '">' +
+      '<div class="faq-header-row">' +
+      '<div class="faq-badges-left">' +
+      '<span class="faq-cat-badge" onclick="selectFaqCategoryPill(\'' + esc(faq.category) + '\')" title="Filter by ' + esc(faq.category) + '" style="cursor:pointer;">' +
+      esc(faq.category) +
+      '</span>' +
+      '<span class="faq-id-chip" onclick="copyFaqId(\'' + esc(faq.faq_id) + '\')" title="Click to copy FAQ ID">' +
+      '#' + esc(faq.faq_id) + ' &#128203;' +
+      '</span>' +
+      '</div>' +
+      '<div class="faq-meta-date" title="Created date">' +
+      '&#128197; ' + dateStr +
+      '</div>' +
+      '</div>' +
+      '<div class="faq-question-wrap">' +
+      '<span class="faq-q-indicator">Q</span>' +
+      '<div class="faq-question-text">' + highlightFaqText(faq.question, faqSearchQuery) + '</div>' +
+      '</div>' +
+      '<div class="faq-answer-wrap">' +
+      '<span class="faq-a-indicator">A</span>' +
+      '<div class="faq-answer-content">' + answerDisplay + '</div>' +
+      '</div>' +
+      '<div class="faq-footer-actions">' +
+      '<div style="font-size:11px; color:var(--text-faint); display:flex; align-items:center; gap:5px;">' +
+      '<span style="color:#238636;">&#9679;</span> Ingested in ChromaDB' +
+      '</div>' +
+      '<div class="faq-actions-group">' +
+      '<button class="btn btn-secondary btn-sm" onclick="copyFaqText(\'' + esc(faq.faq_id) + '\')" title="Copy Q&amp;A text to clipboard">&#128203; Copy</button>' +
+      '<button class="btn btn-secondary btn-sm" onclick="openFaqModal(\'edit\', \'' + esc(faq.faq_id) + '\')" title="Edit this FAQ entry">&#9998; Edit</button>' +
+      '<button class="btn btn-secondary btn-sm" onclick="openFaqModal(\'duplicate\', \'' + esc(faq.faq_id) + '\')" title="Duplicate as a new FAQ">&#128203; Clone</button>' +
+      '<button class="btn btn-danger btn-sm" onclick="confirmDeleteFaq(\'' + esc(faq.faq_id) + '\', \'' + esc(faq.category) + '\')" title="Delete FAQ">&#128465; Delete</button>' +
+      '</div></div></div>';
+  }
+
+  // Mode: Grouped by category
+  if (faqViewMode === 'grouped') {
+    const groups = {};
+    filtered.forEach(f => {
+      const cat = f.category || 'Uncategorized';
+      if (!groups[cat]) groups[cat] = [];
+      groups[cat].push(f);
+    });
+
+    let groupedHtml = '';
+    Object.keys(groups).sort().forEach(cat => {
+      const items = groups[cat];
+      const isCollapsed = faqGroupCollapsed.has(cat);
+      groupedHtml += '<div class="faq-cat-group">' +
+        '<div class="faq-cat-group-header" onclick="toggleCategoryGroup(\'' + esc(cat) + '\')">' +
+        '<div class="faq-cat-group-title">' +
+        '<span>&#128194;</span>' +
+        '<span>' + esc(cat) + '</span>' +
+        '<span class="pill-count" style="background:rgba(255,255,255,0.08); padding:1px 7px; border-radius:10px; font-size:11px;">' +
+        items.length + (items.length === 1 ? ' entry' : ' entries') +
+        '</span>' +
+        '</div>' +
+        '<div class="faq-cat-group-actions" onclick="event.stopPropagation()">' +
+        '<button class="btn btn-secondary btn-sm" onclick="openFaqModalForCat(\'' + esc(cat) + '\')" title="Add FAQ to ' + esc(cat) + '">+ Add FAQ</button>' +
+        '<span style="font-size:12px; color:var(--text-faint); margin-left:6px; cursor:pointer;" onclick="toggleCategoryGroup(\'' + esc(cat) + '\')">' +
+        (isCollapsed ? '&#9656;' : '&#9662;') +
+        '</span>' +
+        '</div></div>' +
+        (!isCollapsed ? '<div class="faq-cat-group-body">' + items.map(renderSingleCard).join('') + '</div>' : '') +
+        '</div>';
+    });
+
+    container.innerHTML = groupedHtml;
+    return;
+  }
+
+  // Mode: Cards flat list
+  container.innerHTML = '<div class="faq-list">' + filtered.map(renderSingleCard).join('') + '</div>';
 }
 
-function openFaqModal() {
-  document.getElementById('faq-category-select').value = '';
-  document.getElementById('faq-question').value = '';
-  document.getElementById('faq-answer').value = '';
-  document.getElementById('faq-status').style.display = 'none';
-  document.getElementById('faq-submit-btn').disabled = false;
-  document.getElementById('faq-submit-btn').textContent = 'Save & Vectorize';
+function openFaqModal(mode = 'create', faqId = null) {
+  const editIdInput = document.getElementById('faq-edit-id');
+  const origCatInput = document.getElementById('faq-original-cat');
+  const titleEl = document.getElementById('faq-modal-title');
+  const submitBtn = document.getElementById('faq-submit-btn');
+  const catSel = document.getElementById('faq-category-select');
+  const qInput = document.getElementById('faq-question');
+  const aInput = document.getElementById('faq-answer');
+  const statusEl = document.getElementById('faq-status');
+
+  if (statusEl) statusEl.style.display = 'none';
+  switchFaqModalTab('edit');
+
+  if (mode === 'create') {
+    if (editIdInput) editIdInput.value = '';
+    if (origCatInput) origCatInput.value = '';
+    if (titleEl) titleEl.innerHTML = '&#128221; Add FAQ Entry';
+    if (submitBtn) {
+      submitBtn.textContent = 'Save & Vectorize \u2192';
+      submitBtn.disabled = false;
+    }
+    if (catSel) catSel.value = faqSelectedCategory || (allCategories[0] || '');
+    if (qInput) qInput.value = '';
+    if (aInput) aInput.value = '';
+  } else if (mode === 'edit') {
+    const faq = allFaqs.find(f => f.faq_id === faqId);
+    if (!faq) { toast('FAQ not found', 'error'); return; }
+    if (editIdInput) editIdInput.value = faq.faq_id;
+    if (origCatInput) origCatInput.value = faq.category;
+    if (titleEl) titleEl.innerHTML = '&#9998; Edit FAQ: <span style="font-family:JetBrains Mono;font-size:13px;color:var(--accent);">' + esc(faq.faq_id) + '</span>';
+    if (submitBtn) {
+      submitBtn.textContent = 'Update FAQ & Vectorize \u2192';
+      submitBtn.disabled = false;
+    }
+    if (catSel) catSel.value = faq.category;
+    if (qInput) qInput.value = faq.question;
+    if (aInput) aInput.value = faq.answer;
+  } else if (mode === 'duplicate') {
+    const faq = allFaqs.find(f => f.faq_id === faqId);
+    if (!faq) { toast('FAQ not found', 'error'); return; }
+    if (editIdInput) editIdInput.value = '';
+    if (origCatInput) origCatInput.value = '';
+    if (titleEl) titleEl.innerHTML = '&#128203; Clone FAQ Entry';
+    if (submitBtn) {
+      submitBtn.textContent = 'Save Cloned FAQ \u2192';
+      submitBtn.disabled = false;
+    }
+    if (catSel) catSel.value = faq.category;
+    if (qInput) qInput.value = 'Copy of ' + faq.question;
+    if (aInput) aInput.value = faq.answer;
+  }
+
+  updateFaqCharCounters();
   document.getElementById('faq-modal').style.display = 'flex';
 }
 
-async function submitFaq() {
-  const category = document.getElementById('faq-category-select').value;
-  const question = document.getElementById('faq-question').value.trim();
-  const answer   = document.getElementById('faq-answer').value.trim();
-  if (!category) { toast('Please select a category.', 'error'); return; }
-  if (!question) { toast('Please enter a question.', 'error'); return; }
-  if (!answer)   { toast('Please enter an answer.', 'error'); return; }
-  const btn = document.getElementById('faq-submit-btn');
-  const status = document.getElementById('faq-status');
-  btn.disabled = true; btn.textContent = 'Saving...';
-  status.style.cssText = 'display:block;background:var(--info-light);color:#60a5fa;padding:10px;border-radius:8px;font-size:13px';
-  status.textContent = 'Saving and vectorizing FAQ entry...';
-  try {
-    const data = await api('POST', '/api/admin/faqs', { category, question, answer });
-    status.style.cssText = 'display:block;background:rgba(35,134,54,.15);color:var(--success-text);padding:10px;border-radius:8px;font-size:13px';
-    status.textContent = 'FAQ "' + data.faq_id + '" created and ingested (' + data.chunks_updated + ' chunks updated).';
-    toast('FAQ added: ' + data.faq_id, 'success');
-    setTimeout(() => { closeModal('faq-modal'); refreshFaqs(); }, 1200);
-  } catch (ex) {
-    status.style.cssText = 'display:block;background:var(--danger-light);color:#f87171;padding:10px;border-radius:8px;font-size:13px';
-    status.textContent = 'Error: ' + ex.message;
-    toast('Failed to add FAQ: ' + ex.message, 'error');
-    btn.disabled = false; btn.textContent = 'Save & Vectorize';
+function openFaqModalForCat(cat) {
+  openFaqModal('create');
+  const sel = document.getElementById('faq-category-select');
+  if (sel) sel.value = cat;
+}
+
+function updateFaqCharCounters() {
+  const qVal = (document.getElementById('faq-question') || {}).value || '';
+  const aVal = (document.getElementById('faq-answer') || {}).value || '';
+  const qCountEl = document.getElementById('faq-q-counter');
+  const aCountEl = document.getElementById('faq-a-counter');
+
+  if (qCountEl) {
+    qCountEl.textContent = qVal.length + ' / 500';
+    qCountEl.style.color = qVal.length > 450 ? '#f87171' : 'var(--text-faint)';
+  }
+  if (aCountEl) {
+    aCountEl.textContent = aVal.length.toLocaleString() + ' / 4,000';
+    aCountEl.style.color = aVal.length > 3800 ? '#f87171' : 'var(--text-faint)';
   }
 }
 
+function switchFaqModalTab(tab) {
+  const editBtn = document.getElementById('faq-modal-tab-edit');
+  const prevBtn = document.getElementById('faq-modal-tab-prev');
+  const editPane = document.getElementById('faq-modal-pane-edit');
+  const prevPane = document.getElementById('faq-modal-pane-prev');
+
+  if (editBtn) editBtn.classList.toggle('active', tab === 'edit');
+  if (prevBtn) prevBtn.classList.toggle('active', tab === 'prev');
+
+  if (tab === 'edit') {
+    if (editPane) editPane.style.display = 'block';
+    if (prevPane) prevPane.style.display = 'none';
+  } else {
+    if (editPane) editPane.style.display = 'none';
+    if (prevPane) prevPane.style.display = 'block';
+
+    const cat = (document.getElementById('faq-category-select') || {}).value || 'GENERAL';
+    const q = (document.getElementById('faq-question') || {}).value.trim() || 'Question preview will appear here...';
+    const a = (document.getElementById('faq-answer') || {}).value.trim() || 'Answer preview will appear here...';
+    const editId = (document.getElementById('faq-edit-id') || {}).value || 'faq-new';
+
+    setText('faq-prev-cat', cat.toUpperCase());
+    setText('faq-prev-id', editId);
+    setText('faq-prev-q', q);
+    setText('faq-prev-a', a);
+  }
+}
+
+function applyFaqTemplate(prefix) {
+  const qEl = document.getElementById('faq-question');
+  if (!qEl) return;
+  if (!qEl.value.startsWith(prefix)) {
+    qEl.value = prefix + qEl.value;
+  }
+  qEl.focus();
+  updateFaqCharCounters();
+}
+
+async function submitFaq() {
+  const editId = (document.getElementById('faq-edit-id') || {}).value || '';
+  const origCat = (document.getElementById('faq-original-cat') || {}).value || '';
+  const category = (document.getElementById('faq-category-select') || {}).value || '';
+  const question = (document.getElementById('faq-question') || {}).value.trim();
+  const answer   = (document.getElementById('faq-answer') || {}).value.trim();
+
+  if (!category) { toast('Please select a category.', 'error'); return; }
+  if (!question || question.length < 3) { toast('Please enter a question (min 3 characters).', 'error'); return; }
+  if (!answer || answer.length < 5) { toast('Please enter an answer (min 5 characters).', 'error'); return; }
+
+  const btn = document.getElementById('faq-submit-btn');
+  const status = document.getElementById('faq-status');
+  btn.disabled = true;
+  btn.textContent = 'Saving & Ingesting...';
+  status.style.cssText = 'display:block;background:var(--info-light);color:#60a5fa;padding:10px;border-radius:8px;font-size:13px';
+  status.textContent = 'Saving and vectorizing FAQ into ChromaDB...';
+
+  try {
+    if (editId) {
+      // PUT update
+      const data = await api('PUT', '/api/admin/faqs/' + encodeURIComponent(editId) + '?category=' + encodeURIComponent(origCat || category), {
+        category, question, answer
+      });
+      status.style.cssText = 'display:block;background:rgba(35,134,54,.15);color:var(--success-text);padding:10px;border-radius:8px;font-size:13px';
+      status.textContent = 'FAQ "' + editId + '" updated successfully (' + data.chunks_updated + ' vector chunks refreshed).';
+      toast('FAQ updated: ' + editId, 'success');
+    } else {
+      // POST create
+      const data = await api('POST', '/api/admin/faqs', { category, question, answer });
+      status.style.cssText = 'display:block;background:rgba(35,134,54,.15);color:var(--success-text);padding:10px;border-radius:8px;font-size:13px';
+      status.textContent = 'FAQ "' + data.faq_id + '" created and ingested (' + data.chunks_updated + ' vector chunks created).';
+      toast('FAQ added: ' + data.faq_id, 'success');
+    }
+
+    setTimeout(() => {
+      closeModal('faq-modal');
+      refreshFaqs();
+    }, 1100);
+  } catch (ex) {
+    status.style.cssText = 'display:block;background:var(--danger-light);color:#f87171;padding:10px;border-radius:8px;font-size:13px';
+    status.textContent = 'Error: ' + ex.message;
+    toast('Failed: ' + ex.message, 'error');
+    btn.disabled = false;
+    btn.textContent = editId ? 'Update FAQ \u2192' : 'Save & Vectorize \u2192';
+  }
+}
+
+function copyFaqText(faqId) {
+  const faq = allFaqs.find(f => f.faq_id === faqId);
+  if (!faq) return;
+  const text = 'Q: ' + faq.question + '\nA: ' + faq.answer;
+  navigator.clipboard.writeText(text).then(() => {
+    toast('Copied Q&A text to clipboard!', 'info');
+  }).catch(() => {
+    toast('Could not copy text', 'error');
+  });
+}
+
+function copyFaqId(faqId) {
+  navigator.clipboard.writeText(faqId).then(() => {
+    toast('Copied #' + faqId, 'info');
+  }).catch(() => {});
+}
+
 function confirmDeleteFaq(faqId, category) {
-  setText('confirm-message', 'Delete FAQ entry "' + faqId + '" from category "' + category + '"? The FAQ file will be updated and the vector index refreshed.');
-  document.getElementById('confirm-ok-btn').onclick = () => { closeModal('confirm-modal'); deleteFaq(faqId, category); };
+  setText('confirm-message', 'Delete FAQ entry "' + faqId + '" from category "' + category + '"? The FAQ file will be updated and the ChromaDB vector index refreshed immediately.');
+  document.getElementById('confirm-ok-btn').onclick = () => {
+    closeModal('confirm-modal');
+    deleteFaq(faqId, category);
+  };
   document.getElementById('confirm-modal').style.display = 'flex';
 }
 
 async function deleteFaq(faqId, category) {
   try {
     const data = await api('DELETE', '/api/admin/faqs/' + encodeURIComponent(faqId) + '?category=' + encodeURIComponent(category));
-    toast('FAQ "' + faqId + '" deleted. ' + data.remaining + ' entries remain.', 'success');
+    toast('FAQ "' + faqId + '" deleted. ' + data.remaining + ' entries remaining in ' + category + '.', 'success');
     refreshFaqs();
-  } catch (ex) { toast('Delete FAQ failed: ' + ex.message, 'error'); }
+  } catch (ex) {
+    toast('Delete FAQ failed: ' + ex.message, 'error');
+  }
 }
+
+// ── Export and Batch Import
+function exportFaqs(format = 'json') {
+  if (!allFaqs.length) {
+    toast('No FAQs to export', 'warning');
+    return;
+  }
+  const cleanData = allFaqs.map(f => ({
+    faq_id: f.faq_id,
+    category: f.category,
+    question: f.question,
+    answer: f.answer,
+    created_at: f.created_at,
+  }));
+
+  const jsonStr = JSON.stringify(cleanData, null, 2);
+  const blob = new Blob([jsonStr], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  const dateStr = new Date().toISOString().slice(0, 10);
+  a.href = url;
+  a.download = 'faqs_export_' + dateStr + '.json';
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+  toast('Exported ' + cleanData.length + ' FAQs to JSON', 'success');
+}
+
+function openFaqBatchModal() {
+  const jsonArea = document.getElementById('faq-batch-json');
+  const statusEl = document.getElementById('faq-batch-status');
+  const btn = document.getElementById('faq-batch-submit-btn');
+  if (jsonArea) jsonArea.value = '';
+  if (statusEl) statusEl.style.display = 'none';
+  if (btn) {
+    btn.disabled = false;
+    btn.textContent = 'Import & Ingest \u2192';
+  }
+  document.getElementById('faq-batch-modal').style.display = 'flex';
+}
+
+function loadSampleFaqTemplate() {
+  const sample = [
+    {
+      "category": allCategories[0] || "academic",
+      "question": "What is the policy for medical leave approval?",
+      "answer": "Medical leave must be submitted within 7 days of absence with an authentic hospital prescription to the Dean's office."
+    },
+    {
+      "category": allCategories[1] || "placements",
+      "question": "Are students with active backlogs allowed in placement drives?",
+      "answer": "Most tier-1 visiting companies require zero active backlogs at the time of registration, though select companies allow up to 1 cleared backlog."
+    }
+  ];
+  const jsonArea = document.getElementById('faq-batch-json');
+  if (jsonArea) jsonArea.value = JSON.stringify(sample, null, 2);
+}
+
+function handleFaqFileImport(event) {
+  const file = event.target.files && event.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = (e) => {
+    const jsonArea = document.getElementById('faq-batch-json');
+    if (jsonArea) jsonArea.value = e.target.result;
+    toast('Loaded ' + file.name, 'info');
+  };
+  reader.readAsText(file);
+}
+
+async function submitBatchFaqs() {
+  const jsonArea = document.getElementById('faq-batch-json');
+  const rawText = jsonArea ? jsonArea.value.trim() : '';
+  const status = document.getElementById('faq-batch-status');
+  const btn = document.getElementById('faq-batch-submit-btn');
+
+  if (!rawText) {
+    toast('Please enter or paste JSON data', 'error');
+    return;
+  }
+
+  let entries = [];
+  try {
+    const parsed = JSON.parse(rawText);
+    if (!Array.isArray(parsed)) {
+      throw new Error('Root JSON must be an array of objects [ { category, question, answer }, ... ]');
+    }
+    entries = parsed.map((item, idx) => {
+      if (!item.category || !item.question || !item.answer) {
+        throw new Error('Item at index ' + idx + ' is missing category, question, or answer');
+      }
+      return {
+        category: String(item.category).trim(),
+        question: String(item.question).trim(),
+        answer: String(item.answer).trim(),
+      };
+    });
+  } catch (err) {
+    status.style.cssText = 'display:block;background:var(--danger-light);color:#f87171;padding:10px;border-radius:8px;font-size:13px';
+    status.textContent = 'JSON Parse Error: ' + err.message;
+    toast('Invalid JSON format: ' + err.message, 'error');
+    return;
+  }
+
+  btn.disabled = true;
+  btn.textContent = 'Importing ' + entries.length + ' items...';
+  status.style.cssText = 'display:block;background:var(--info-light);color:#60a5fa;padding:10px;border-radius:8px;font-size:13px';
+  status.textContent = 'Importing ' + entries.length + ' FAQ entries and vectorizing into categories...';
+
+  try {
+    const res = await api('POST', '/api/admin/faqs/batch', { entries });
+    status.style.cssText = 'display:block;background:rgba(35,134,54,.15);color:var(--success-text);padding:10px;border-radius:8px;font-size:13px';
+    status.textContent = 'Successfully imported ' + res.count + ' FAQs across ' + res.categories_updated + ' categories (' + res.chunks_updated + ' vector chunks updated).';
+    toast('Batch import complete: ' + res.count + ' FAQs', 'success');
+    setTimeout(() => {
+      closeModal('faq-batch-modal');
+      refreshFaqs();
+    }, 1200);
+  } catch (ex) {
+    status.style.cssText = 'display:block;background:var(--danger-light);color:#f87171;padding:10px;border-radius:8px;font-size:13px';
+    status.textContent = 'Import failed: ' + ex.message;
+    toast('Import failed: ' + ex.message, 'error');
+    btn.disabled = false;
+    btn.textContent = 'Import & Ingest \u2192';
+  }
+}
+
 
 // ── Analytics Tab
 function setAnalyticsDateFilter(days) {
@@ -1557,6 +3081,324 @@ function toast(message, type='info') {
   el.innerHTML = '<div class="toast-icon">' + (icons[type]||'&#9432;') + '</div><div class="toast-text">' + esc(message) + '</div>';
   container.appendChild(el);
   setTimeout(() => { el.style.opacity='0'; el.style.transition='opacity .4s'; setTimeout(()=>el.remove(),400); }, 4000);
+}
+
+// ══════════════════════════════════════════════════════════════════
+// Notice Board Management
+// ══════════════════════════════════════════════════════════════════
+
+let allNotices = [];
+let noticeFilter = { search: '', category: '', priority: '', status: 'all' };
+
+async function refreshNoticesBadge() {
+  try {
+    const data = await api('GET', '/api/admin/notices?active_only=true');
+    const count = (data.notices || []).length;
+    const badge = document.getElementById('nav-notice-count');
+    if (badge) {
+      badge.textContent = count;
+      badge.className = count > 0 ? 'nav-badge has-docs' : 'nav-badge';
+    }
+  } catch (ex) {
+    // Non-critical background fetch
+  }
+}
+
+async function refreshNotices() {
+  const container = document.getElementById('notice-list-container');
+  if (container) {
+    container.innerHTML = '<div class="loading-row"><span class="spinner"></span>&nbsp;Loading campus notices...</div>';
+  }
+  try {
+    const data = await api('GET', '/api/admin/notices');
+    allNotices = data.notices || [];
+    updateNoticeStats(data.stats || {});
+    renderNotices();
+    refreshNoticesBadge();
+  } catch (ex) {
+    if (container) {
+      container.innerHTML = '<div class="empty-state"><div class="empty-state-icon">&#9888;</div><h4>Could not load notices</h4><p>' + esc(ex.message) + '</p></div>';
+    }
+    toast('Failed to load notices: ' + ex.message, 'error');
+  }
+}
+
+function updateNoticeStats(stats = {}) {
+  const total = allNotices.length;
+  const active = allNotices.filter(n => n.is_active).length;
+  const interceptors = allNotices.filter(n => n.is_active && n.intercept_rms).length;
+  const urgent = allNotices.filter(n => n.is_active && String(n.priority || '').toLowerCase() === 'urgent').length;
+
+  setText('notice-stat-active', stats.active != null ? stats.active : active);
+  setText('notice-stat-interceptors', stats.intercept_count != null ? stats.intercept_count : (stats.interceptors != null ? stats.interceptors : interceptors));
+  setText('notice-stat-urgent', stats.urgent != null ? stats.urgent : urgent);
+  setText('notice-stat-total', stats.total != null ? stats.total : total);
+}
+
+function onNoticeSearchInput() {
+  const val = document.getElementById('notice-search-filter').value;
+  noticeFilter.search = val;
+  const clearBtn = document.getElementById('notice-search-clear');
+  if (clearBtn) clearBtn.style.display = val ? 'inline-block' : 'none';
+  renderNotices();
+}
+
+function clearNoticeSearch() {
+  const input = document.getElementById('notice-search-filter');
+  if (input) input.value = '';
+  noticeFilter.search = '';
+  const clearBtn = document.getElementById('notice-search-clear');
+  if (clearBtn) clearBtn.style.display = 'none';
+  renderNotices();
+}
+
+function onNoticeFilterChange() {
+  noticeFilter.category = document.getElementById('notice-category-filter').value;
+  noticeFilter.priority = document.getElementById('notice-priority-filter').value;
+  renderNotices();
+}
+
+function setNoticeStatusFilter(status) {
+  noticeFilter.status = status;
+  document.querySelectorAll('#notice-status-pills .status-pill').forEach(btn => btn.classList.remove('active'));
+  const activePill = document.getElementById('notice-pill-' + status);
+  if (activePill) activePill.classList.add('active');
+  renderNotices();
+}
+
+function renderNotices() {
+  const container = document.getElementById('notice-list-container');
+  if (!container) return;
+
+  const search = (noticeFilter.search || '').toLowerCase().trim();
+  const cat = noticeFilter.category;
+  const prio = noticeFilter.priority;
+  const status = noticeFilter.status;
+
+  let filtered = allNotices.filter(n => {
+    if (status === 'active' && !n.is_active) return false;
+    if (status === 'inactive' && n.is_active) return false;
+    if (cat && n.category !== cat) return false;
+    if (prio && n.priority !== prio) return false;
+    if (search) {
+      const hay = ((n.title || '') + ' ' + (n.summary || '') + ' ' + (n.content || '') + ' ' + (n.category || '') + ' ' + (n.affected_audience || '')).toLowerCase();
+      if (!hay.includes(search)) return false;
+    }
+    return true;
+  });
+
+  if (!filtered.length) {
+    container.innerHTML = `
+      <div class="empty-state">
+        <div class="empty-state-icon">&#128227;</div>
+        <h4>No Notices Found</h4>
+        <p>No announcements match your search or filter criteria. Create one using "+ Create Today's Notice".</p>
+      </div>`;
+    return;
+  }
+
+  container.innerHTML = filtered.map(notice => {
+    const isUrgent = notice.priority === 'urgent';
+    const isImportant = notice.priority === 'important';
+    
+    const borderColor = isUrgent ? '#da3633' : isImportant ? '#d97706' : '#1f6feb';
+    const pLabel = isUrgent ? '&#128308; URGENT' : isImportant ? '&#128993; IMPORTANT' : '&#128309; INFO';
+    const pBadgeStyle = isUrgent 
+      ? 'background:rgba(218,54,51,0.18);color:#f87171;border:1px solid rgba(218,54,51,0.4);' 
+      : isImportant 
+      ? 'background:rgba(217,119,6,0.18);color:#fbbf24;border:1px solid rgba(217,119,6,0.4);' 
+      : 'background:rgba(31,111,235,0.18);color:#60a5fa;border:1px solid rgba(31,111,235,0.4);';
+
+    const dateStr = notice.created_at ? new Date(notice.created_at).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : 'Today';
+    
+    let expireStr = '';
+    if (notice.expires_at) {
+      try {
+        expireStr = new Date(notice.expires_at).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
+      } catch (e) {
+        expireStr = notice.expires_at;
+      }
+    }
+
+    const isActive = !!notice.is_active;
+
+    return `
+      <div class="notice-card" id="notice-card-${notice.id}" style="background:#161b22;border:1px solid #30363d;border-left:5px solid ${borderColor};border-radius:10px;padding:20px 22px;margin-bottom:18px;box-shadow:0 4px 14px rgba(0,0,0,0.35);display:flex;flex-direction:column;gap:12px;opacity:${isActive ? '1' : '0.6'}">
+        <div class="notice-card-header" style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
+          <div class="notice-card-badges" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+            <span style="${pBadgeStyle}font-size:11px;font-weight:800;padding:4px 10px;border-radius:6px;letter-spacing:0.04em">${pLabel}</span>
+            <span style="font-size:11.5px;font-weight:600;color:#c9d1d9;background:#21262d;border:1px solid #30363d;padding:4px 10px;border-radius:6px">${esc(notice.category || 'General')}</span>
+            ${notice.intercept_rms ? `<span style="font-size:11.5px;font-weight:600;color:#c084fc;background:rgba(192,132,252,0.12);border:1px solid rgba(192,132,252,0.35);padding:4px 10px;border-radius:6px;display:inline-flex;align-items:center;gap:4px" title="Students with this issue will be informed directly not to log redundant tickets">&#128737; Intercepts RMS (${esc(notice.rms_category || notice.category)})</span>` : ''}
+            ${!isActive ? `<span style="background:#21262d;color:#8b949e;border:1px solid #30363d;font-size:11px;font-weight:700;padding:4px 8px;border-radius:6px">&#9711; INACTIVE (DRAFT)</span>` : ''}
+          </div>
+          <div>
+            <button 
+              type="button" 
+              onclick="toggleNoticeActive('${notice.id}')" 
+              title="${isActive ? 'Visible to students. Click to hide.' : 'Hidden from students. Click to make live.'}"
+              style="display:inline-flex;align-items:center;gap:6px;padding:5px 14px;border-radius:20px;font-size:12px;font-weight:700;cursor:pointer;background:${isActive ? 'rgba(35,134,54,0.18)' : 'rgba(110,118,129,0.15)'};color:${isActive ? '#3fb950' : '#8b949e'};border:1px solid ${isActive ? 'rgba(35,134,54,0.45)' : '#30363d'};transition:all 0.15s ease"
+            >
+              <span style="font-size:10px">${isActive ? '●' : '○'}</span>
+              <span>${isActive ? 'Live on Board' : 'Hidden (Draft)'}</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="notice-card-title" style="font-size:17px;font-weight:800;color:#f0f6fc;line-height:1.4">${esc(notice.title)}</div>
+
+        ${notice.summary ? `
+          <div class="notice-card-summary" style="font-size:13.5px;color:#f0f6fc;line-height:1.55;background:#0d1117;border:1px solid #30363d;border-radius:8px;padding:12px 14px">
+            ⚡ <strong style="color:#d97706">Summary:</strong> ${esc(notice.summary)}
+          </div>
+        ` : ''}
+
+        ${notice.content ? `
+          <div class="notice-card-content" style="font-size:13px;color:#8b949e;line-height:1.65;white-space:pre-wrap">${esc(notice.content)}</div>
+        ` : ''}
+
+        <div class="notice-card-footer" style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding-top:12px;border-top:1px solid #21262d;font-size:12.5px;color:#8b949e">
+          <div class="notice-card-meta" style="display:flex;align-items:center;gap:16px;flex-wrap:wrap">
+            <span>&#128197; Posted: <strong style="color:#c9d1d9">${dateStr}</strong></span>
+            <span>&#128101; Audience: <strong style="color:#c9d1d9">${esc(notice.affected_audience || 'All Students')}</strong></span>
+            ${expireStr ? `<span>&#9200; Valid Until: <strong style="color:#c9d1d9">${expireStr}</strong></span>` : ''}
+          </div>
+          <div class="notice-card-actions" style="display:flex;align-items:center;gap:8px">
+            <button class="btn btn-secondary btn-sm" onclick="openNoticeModal('edit', '${notice.id}')" style="background:#21262d;color:#c9d1d9;border:1px solid #30363d;padding:6px 14px;border-radius:6px;cursor:pointer;font-weight:600;display:inline-flex;align-items:center;gap:4px">&#9998; Edit</button>
+            <button class="btn btn-danger btn-sm" onclick="confirmDeleteNotice('${notice.id}', '${esc(notice.title).replace(/'/g, "\\'")}')" style="background:rgba(218,54,51,0.15);color:#f85149;border:1px solid rgba(218,54,51,0.35);padding:6px 14px;border-radius:6px;cursor:pointer;font-weight:600;display:inline-flex;align-items:center;gap:4px">&#128465; Delete</button>
+          </div>
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+function openNoticeModal(mode, noticeId = null) {
+  const modal = document.getElementById('notice-modal');
+  const titleEl = document.getElementById('notice-modal-title');
+  const errEl = document.getElementById('notice-form-error');
+  if (errEl) { errEl.style.display = 'none'; errEl.textContent = ''; }
+
+  document.getElementById('notice-form-id').value = noticeId || '';
+
+  if (mode === 'edit' && noticeId) {
+    const notice = allNotices.find(n => n.id === noticeId);
+    if (!notice) { toast('Notice not found', 'error'); return; }
+    titleEl.innerHTML = '&#9998; Edit Campus Notice';
+    document.getElementById('notice-form-title').value = notice.title || '';
+    document.getElementById('notice-form-priority').value = notice.priority || 'important';
+    document.getElementById('notice-form-category').value = notice.category || 'General';
+    document.getElementById('notice-form-summary').value = notice.summary || '';
+    document.getElementById('notice-form-content').value = notice.content || '';
+    document.getElementById('notice-form-audience').value = notice.affected_audience || 'All Students';
+    document.getElementById('notice-form-expires').value = notice.expires_at ? notice.expires_at.split('T')[0] : '';
+    document.getElementById('notice-form-intercept').checked = !!notice.intercept_rms;
+    document.getElementById('notice-form-rms-category').value = notice.rms_category || '';
+    document.getElementById('notice-form-active').checked = !!notice.is_active;
+    document.getElementById('notice-submit-btn').textContent = 'Update Notice';
+  } else {
+    titleEl.innerHTML = '&#128227; Create Campus Notice';
+    document.getElementById('notice-form-title').value = '';
+    document.getElementById('notice-form-priority').value = 'important';
+    document.getElementById('notice-form-category').value = 'Fees & Accounts';
+    document.getElementById('notice-form-summary').value = '';
+    document.getElementById('notice-form-content').value = '';
+    document.getElementById('notice-form-audience').value = 'All Students';
+    document.getElementById('notice-form-expires').value = '';
+    document.getElementById('notice-form-intercept').checked = true;
+    document.getElementById('notice-form-rms-category').value = 'Fees & Accounts';
+    document.getElementById('notice-form-active').checked = true;
+    document.getElementById('notice-submit-btn').textContent = 'Save & Publish Notice';
+  }
+
+  modal.style.display = 'flex';
+}
+
+async function submitNotice() {
+  const id = document.getElementById('notice-form-id').value;
+  const title = (document.getElementById('notice-form-title').value || '').trim();
+  const priority = document.getElementById('notice-form-priority').value;
+  const category = document.getElementById('notice-form-category').value;
+  const summary = (document.getElementById('notice-form-summary').value || '').trim();
+  const content = (document.getElementById('notice-form-content').value || '').trim();
+  const audience = (document.getElementById('notice-form-audience').value || '').trim() || 'All Students';
+  const expires = document.getElementById('notice-form-expires').value || null;
+  const intercept = document.getElementById('notice-form-intercept').checked;
+  const rmsCategory = (document.getElementById('notice-form-rms-category').value || '').trim();
+  const isActive = document.getElementById('notice-form-active').checked;
+
+  const errEl = document.getElementById('notice-form-error');
+  if (!title || !summary) {
+    if (errEl) {
+      errEl.textContent = 'Please fill out both the Notice Title and Headline Summary.';
+      errEl.style.display = 'block';
+    }
+    return;
+  }
+
+  const payload = {
+    title,
+    priority,
+    category,
+    summary,
+    content,
+    affected_audience: audience,
+    expires_at: expires,
+    intercept_rms: intercept,
+    rms_category: rmsCategory,
+    is_active: isActive,
+  };
+
+  const btn = document.getElementById('notice-submit-btn');
+  btn.disabled = true;
+  btn.textContent = 'Saving...';
+
+  try {
+    if (id) {
+      await api('PUT', '/api/admin/notices/' + encodeURIComponent(id), payload);
+      toast('Notice updated successfully.', 'success');
+    } else {
+      await api('POST', '/api/admin/notices', payload);
+      toast('Notice published to Notice Board.', 'success');
+    }
+    closeModal('notice-modal');
+    await refreshNotices();
+  } catch (ex) {
+    if (errEl) {
+      errEl.textContent = 'Error: ' + ex.message;
+      errEl.style.display = 'block';
+    }
+    toast('Save failed: ' + ex.message, 'error');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = id ? 'Update Notice' : 'Save & Publish Notice';
+  }
+}
+
+async function toggleNoticeActive(noticeId) {
+  try {
+    const res = await api('POST', '/api/admin/notices/' + encodeURIComponent(noticeId) + '/toggle');
+    const state = res.is_active ? 'activated and live' : 'deactivated';
+    toast(`Notice "${res.notice?.title || ''}" is now ${state}.`, 'success');
+    await refreshNotices();
+  } catch (ex) {
+    toast('Could not toggle notice: ' + ex.message, 'error');
+    await refreshNotices();
+  }
+}
+
+function confirmDeleteNotice(noticeId, title) {
+  setText('confirm-message', `Are you sure you want to delete the notice "${title}"? This cannot be undone.`);
+  document.getElementById('confirm-ok-btn').onclick = async () => {
+    closeModal('confirm-modal');
+    try {
+      await api('DELETE', '/api/admin/notices/' + encodeURIComponent(noticeId));
+      toast('Notice deleted.', 'success');
+      await refreshNotices();
+    } catch (ex) {
+      toast('Delete failed: ' + ex.message, 'error');
+    }
+  };
+  document.getElementById('confirm-modal').style.display = 'flex';
 }
 
 // ── Floating Chatbot (Admin Portal)
