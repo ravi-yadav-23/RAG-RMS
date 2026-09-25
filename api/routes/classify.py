@@ -99,7 +99,7 @@ class DeflectionResponse(BaseModel):
 # ─────────────────────────────────────────────────────────────────────────────
 
 @router.post("/preflight", response_model=PreflightResponse)
-@limiter.limit("30/hour")
+@limiter.limit("200/hour")
 async def rms_preflight(request: Request, body: PreflightRequest):
     """
     Stage 2 pre-filing assistant.

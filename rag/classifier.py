@@ -65,70 +65,38 @@ def _load_categories() -> dict:
 _TAXONOMY: dict = _load_categories()
 
 
-def get_taxonomy_summary(query: str = "") -> str:
+def _build_full_taxonomy_summary() -> str:
     """
-    Build a focused, token-optimized taxonomy summary string to pass to Gemini.
-
-    Optimization Strategy:
-      - Always includes all Master Categories & Category names with Dealing Officials.
-      - Uses query keywords to detect the most relevant top Master Categories.
-      - Expands full subcategories ONLY for the top relevant candidates (and top generic ones),
-        while summarizing the rest concisely.
-      - Reduces prompt token size by 60-70% with zero loss of classification precision.
+    Build the complete, un-truncated taxonomy summary string so Gemini sees all valid categories
+    and subcategories verbatim from data.json.
     """
     if not _TAXONOMY or not _TAXONOMY.get("category_types"):
         return "No categories available in taxonomy."
-
-    query_tokens = set(re.findall(r"\b\w{3,}\b", query.lower())) if query else set()
-
-    # Pre-score master categories for query relevance
-    scored_masters = []
-    for ct in _TAXONOMY.get("category_types", []):
-        for mc in ct.get("master_categories", []):
-            mc_name = mc.get("name", "")
-            score = 0
-            if query_tokens:
-                mc_tokens = set(re.findall(r"\b\w{3,}\b", mc_name.lower()))
-                score += len(query_tokens & mc_tokens) * 3
-                for cat in mc.get("categories", []):
-                    cat_tokens = set(re.findall(r"\b\w{3,}\b", cat.get("name", "").lower()))
-                    score += len(query_tokens & cat_tokens) * 2
-                    for sub in cat.get("sub_categories", []):
-                        sub_tokens = set(re.findall(r"\b\w{3,}\b", sub.lower()))
-                        score += len(query_tokens & sub_tokens)
-            scored_masters.append((score, mc_name))
-
-    # Top relevant master categories get expanded subcategories
-    scored_masters.sort(key=lambda x: x[0], reverse=True)
-    top_mc_names = {name for score, name in scored_masters[:5]} if query_tokens else set()
 
     lines = []
     for ct in _TAXONOMY.get("category_types", []):
         ct_name = ct.get("name", "")
         for mc in ct.get("master_categories", []):
             mc_name = mc.get("name", "")
-            is_top_match = mc_name in top_mc_names or not query_tokens
-
             for cat in mc.get("categories", []):
                 cat_name = cat.get("name", "")
                 dealing = cat.get("dealing_person", "UNKNOWN")
                 subs = cat.get("sub_categories", [])
+                subs_str = ", ".join(subs)
+                lines.append(
+                    f"  [{ct_name}] > [{mc_name}] > [{cat_name}] "
+                    f"(Official: {dealing}) — Sub: {subs_str}"
+                )
 
-                if is_top_match:
-                    subs_str = ", ".join(subs[:15])
-                    if len(subs) > 15:
-                        subs_str += f", ... ({len(subs)} total)"
-                    lines.append(
-                        f"  [{ct_name}] > [{mc_name}] > [{cat_name}] "
-                        f"(Official: {dealing}) — Sub: {subs_str}"
-                    )
-                else:
-                    lines.append(
-                        f"  [{ct_name}] > [{mc_name}] > [{cat_name}] "
-                        f"(Official: {dealing}) — ({len(subs)} subcategories)"
-                    )
+    return "\n".join(lines)
 
-    return "\n".join(lines) if lines else "No categories available."
+
+_FULL_TAXONOMY_SUMMARY: str = _build_full_taxonomy_summary()
+
+
+def get_taxonomy_summary(query: str = "") -> str:
+    """Return the complete taxonomy summary with all subcategories visible."""
+    return _FULL_TAXONOMY_SUMMARY
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -170,20 +138,43 @@ From the taxonomy provided, identify the most accurate mapping:
 - category_type (exact name from taxonomy)
 - master_category (exact name)
 - category (exact name — matches the dealing official)
-- sub_category (exact name from that category's sub_categories list)
+- sub_category (EXACT literal string taken verbatim from that category's Sub list)
 - dealing_official: Name extracted from "dealing_person" (split on "::")
 - official_code: Code extracted from "dealing_person" (split on "::")
 - reasoning: One sentence explaining why this department is responsible
+
+⛔ CRITICAL RULE — SUB_CATEGORY MUST BE VERBATIM:
+- sub_category MUST be an EXACT literal string taken verbatim from the chosen category's Sub list in the TAXONOMY below.
+- NEVER invent, paraphrase, or hallucinate a subcategory name (e.g. NEVER output "General Queries", "Any other issue", or "Exam Clash" unless it appears verbatim in that specific category's Sub list).
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 ⚠️ INTENT-BASED ROUTING RULE (Critical for accuracy):
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 Classify based on what ACTION the student needs, NOT what the subject of the query is about.
 
-The subject of a query (e.g. "patent", "hackathon", "internship", "sports") tells you what the student DID.
+The subject of a query (e.g. "patent", "hackathon", "internship", "sports", "exam") tells you what the student DID or what event happened.
 The student's NEED (their action intent) tells you which department to route to.
 
 Examples of correct intent-based routing:
+  ✓ "Exam clash / date-sheet clash / two exams scheduled on the same date/time / NPTEL or external exam clashing with university exam"
+    → Student needs: Examination schedule conflict resolution & seating arrangement review
+    → Route to: [Academic and Administrative Issues] > [Examination] > [Examination] > [Seating Plan - Theory/ETP Exams]
+    → Dealing Official: Khushbu Sharma::30538
+    → (Date-sheet, exam slots, exam hall seating, and clash reports are handled by the Examination department under Seating Plan - Theory/ETP Exams)
+
+  ✓ "Exam rescheduling due to Placement Drive / Interview"
+    → Student needs: Placement-related exam rescheduling
+    → Route to: [Academic and Administrative Issues] > [Placements (Career Services)] > [Proration / Rescheduling of exams] > [Rescheduling of ETE/ETP]
+    → Dealing Official: Manpreet Kaur::33002
+
+  ✓ "MOOC / NPTEL / Swayam course registration / course doubts / platform issues"
+    → Student needs: MOOC course assistance
+    → Route to: [Academic and Administrative Issues] > [Academics] > [EDU Revolution (MOOCs / Value Added Course / Lab)] > [MOOCs / Hackthon]
+    → Dealing Official: Dr. Shivani Lalotra::26022
+
+  ✓ "Exam results / marks not showing / re-evaluation"
+    → Route to: [Academic and Administrative Issues] > [Examination] > [Examination] > [Results - Theory/ETP Exams] or [Reappear Registration / Re-evaluation / Scrutiny]
+
   ✓ "I published a patent, what academic benefits can I get?"  
     → Student needs: Academic benefit claim / grade upgradation  
     → Route to: Academic Benefits / EDU Revolution department  
@@ -271,6 +262,110 @@ def _format_rag_context(chunks: list[dict]) -> str:
 
 
 # ─────────────────────────────────────────────────────────────────────────────
+# Taxonomy Validation & Sanitization Helper
+# ─────────────────────────────────────────────────────────────────────────────
+
+def validate_and_sanitize_category(cat: dict) -> dict:
+    """
+    Validate that the category mapping strictly conforms to data.json taxonomy.
+    Guarantees sub_category is a valid, existing option so the frontend select dropdown binds correctly.
+    """
+    cat_type = cat.get("category_type", "").strip()
+    master_cat = cat.get("master_category", "").strip()
+    category_name = cat.get("category", "").strip()
+    sub_category = cat.get("sub_category", "").strip()
+
+    matched_cat = None
+    matched_mc_name = master_cat
+    matched_ct_name = cat_type
+
+    # 1. Locate category in taxonomy
+    for ct in _TAXONOMY.get("category_types", []):
+        for mc in ct.get("master_categories", []):
+            if mc.get("name", "").lower() == master_cat.lower():
+                for c in mc.get("categories", []):
+                    if c.get("name", "").lower() == category_name.lower():
+                        matched_cat = c
+                        matched_mc_name = mc.get("name", "")
+                        matched_ct_name = ct.get("name", "")
+                        break
+            if matched_cat:
+                break
+        if matched_cat:
+            break
+
+    # If exact master+cat didn't match, search by category name across all masters
+    if not matched_cat:
+        for ct in _TAXONOMY.get("category_types", []):
+            for mc in ct.get("master_categories", []):
+                for c in mc.get("categories", []):
+                    if c.get("name", "").lower() == category_name.lower():
+                        matched_cat = c
+                        matched_mc_name = mc.get("name", "")
+                        matched_ct_name = ct.get("name", "")
+                        break
+                if matched_cat:
+                    break
+            if matched_cat:
+                break
+
+    # If still not found, search by master category
+    if not matched_cat:
+        for ct in _TAXONOMY.get("category_types", []):
+            for mc in ct.get("master_categories", []):
+                if mc.get("name", "").lower() == master_cat.lower() and mc.get("categories"):
+                    matched_cat = mc["categories"][0]
+                    matched_mc_name = mc.get("name", "")
+                    matched_ct_name = ct.get("name", "")
+                    break
+            if matched_cat:
+                break
+
+    # Ultimate fallback if nothing matched
+    if not matched_cat:
+        first_ct = _TAXONOMY.get("category_types", [{}])[0]
+        first_mc = first_ct.get("master_categories", [{}])[0]
+        matched_ct_name = first_ct.get("name", "Academic and Administrative Issues")
+        matched_mc_name = first_mc.get("name", "Academics")
+        matched_cat = first_mc.get("categories", [{}])[0]
+
+    valid_subs = matched_cat.get("sub_categories", [])
+    final_sub = ""
+
+    # Verify subcategory match (exact case-insensitive)
+    for s in valid_subs:
+        if s.lower() == sub_category.lower():
+            final_sub = s
+            break
+
+    # Check partial / substring match
+    if not final_sub and sub_category:
+        for s in valid_subs:
+            if sub_category.lower() in s.lower() or s.lower() in sub_category.lower():
+                final_sub = s
+                break
+
+    # If still not found or hallucinated (like "General Queries"), choose the first valid subcategory
+    if not final_sub and valid_subs:
+        final_sub = valid_subs[0]
+
+    dp = matched_cat.get("dealing_person", "")
+    parts = dp.split("::")
+    official_name = parts[0] if parts else cat.get("dealing_official", "")
+    official_code = parts[1] if len(parts) > 1 else cat.get("official_code", "")
+
+    return {
+        "category_type": matched_ct_name,
+        "master_category": matched_mc_name,
+        "category": matched_cat.get("name", category_name),
+        "sub_category": final_sub,
+        "dealing_official": official_name,
+        "official_code": official_code,
+        "reasoning": cat.get("reasoning", "")
+    }
+
+
+# ─────────────────────────────────────────────────────────────────────────────
 # Main RAG + Classifier function
 # ─────────────────────────────────────────────────────────────────────────────
 
@@ -348,15 +443,7 @@ Please analyze the official policy documents to resolve this student issue and c
             raise ValueError("Missing 'answer' or 'category' in LLM response")
 
         cat = parsed.get("category", {})
-        parsed["category"] = {
-            "category_type": cat.get("category_type", "Academic and Administrative Issues"),
-            "master_category": cat.get("master_category", ""),
-            "category": cat.get("category", ""),
-            "sub_category": cat.get("sub_category", ""),
-            "dealing_official": cat.get("dealing_official", ""),
-            "official_code": cat.get("official_code", ""),
-            "reasoning": cat.get("reasoning", ""),
-        }
+        parsed["category"] = validate_and_sanitize_category(cat)
 
         # Trust RAG confidence if high
         if rag_confidence == "high" and parsed.get("confidence") != "low":

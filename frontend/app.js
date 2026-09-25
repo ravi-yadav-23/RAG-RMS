@@ -167,22 +167,49 @@ function App() {
 
   // Available Master Categories based on Category Type
   const availableMasterCategories = useMemo(() => {
-    if (!taxonomy || !taxonomy.category_types) return [];
-    const ct = taxonomy.category_types.find(c => c.name === categoryType);
+    if (!taxonomy || !taxonomy.category_types || taxonomy.category_types.length === 0) return [];
+    let ct = taxonomy.category_types.find(c => c.name === categoryType);
+    if (!ct && categoryType) {
+      ct = taxonomy.category_types.find(c => c.name.toLowerCase().includes(categoryType.toLowerCase()) || categoryType.toLowerCase().includes(c.name.toLowerCase()));
+    }
+    if (!ct) {
+      ct = taxonomy.category_types[0];
+    }
     return ct ? (ct.master_categories || []) : [];
   }, [taxonomy, categoryType]);
 
   // Available Categories based on Master Category
   const availableCategories = useMemo(() => {
-    const mc = availableMasterCategories.find(m => m.name === masterCategory);
+    if (!availableMasterCategories || availableMasterCategories.length === 0) return [];
+    const mc = availableMasterCategories.find(m => m.name === masterCategory)
+      || availableMasterCategories.find(m => m.name.toLowerCase() === (masterCategory || "").toLowerCase());
     return mc ? (mc.categories || []) : [];
   }, [availableMasterCategories, masterCategory]);
 
   // Available Sub Categories based on Category
   const availableSubCategories = useMemo(() => {
-    const cat = availableCategories.find(c => c.name === category);
+    if (!availableCategories || availableCategories.length === 0) return [];
+    const cat = availableCategories.find(c => c.name === category)
+      || availableCategories.find(c => c.name.toLowerCase() === (category || "").toLowerCase());
     return cat ? (cat.sub_categories || []) : [];
   }, [availableCategories, category]);
+
+  // Ensure Sub Category always selects a valid option if current selection is invalid
+  useEffect(() => {
+    if (!availableSubCategories || availableSubCategories.length === 0) return;
+    if (!subCategory || !availableSubCategories.includes(subCategory)) {
+      if (subCategory) {
+        const match = availableSubCategories.find(s => s.toLowerCase() === subCategory.toLowerCase())
+          || availableSubCategories.find(s => s.toLowerCase().includes(subCategory.toLowerCase()) || subCategory.toLowerCase().includes(s.toLowerCase()));
+        if (match) {
+          setSubCategory(match);
+          return;
+        }
+      }
+      // If no valid match, default to the first valid subcategory
+      setSubCategory(availableSubCategories[0]);
+    }
+  }, [availableSubCategories, subCategory]);
 
   // Sync Dealing Official when Category Changes
   useEffect(() => {
@@ -201,10 +228,7 @@ function App() {
     }
   }, [category, availableCategories, aiResult]);
 
-  // Re-sync AI category suggestions once taxonomy finishes loading.
-  // Race condition: if taxonomy was null when handleCheckWithAI set the category
-  // state, the <select> options didn't exist yet so the value couldn't bind.
-  // This effect re-applies the AI result the moment taxonomy becomes available.
+  // Re-sync AI category suggestions once taxonomy or aiResult updates
   useEffect(() => {
     if (!taxonomy || taxonomyLoading) return;           // not loaded yet
     if (!aiResult || !aiResult.category) return;        // no AI suggestion to apply
@@ -218,7 +242,7 @@ function App() {
       const code = cat.official_code ? ` (${cat.official_code})` : "";
       setDealingOfficial(`${cat.dealing_official}${code}`);
     }
-  }, [taxonomy, taxonomyLoading]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [taxonomy, taxonomyLoading, aiResult]);
 
   // Instant Category Search filter
   useEffect(() => {
