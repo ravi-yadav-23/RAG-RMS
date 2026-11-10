@@ -339,7 +339,7 @@
     "forbidden_keywords": [],
     "expected_source_contains": ["Academic Benefits"],
     "should_escalate": false,
-    "notes": "Modality conditional test: class hours (Duty Leave) vs online/weekends (Attendance Benefit with 7.5 CGPA)"
+    "notes": "Modality conditional test: class houurs (Duty Leave) vs online/weekends (Attendance Benefit with 7.5 CGPA)"
   },
   {
     "id": "academic_benchmark_03",
