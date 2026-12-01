@@ -206,27 +206,61 @@ class NoticeItem(BaseModel):
     expires_at:      Optional[str] = Field(default="")
 
 
+def _validate_expiry(v: Optional[str]) -> Optional[str]:
+    """Reject expiry strings the notice store can't parse (they would never expire)."""
+    if v is None or not str(v).strip():
+        return v
+    from api.notices import parse_expiry  # local import avoids a circular import
+    if parse_expiry(v) is None:
+        raise ValueError("expires_at must be YYYY-MM-DD or an ISO-8601 datetime.")
+    return v
+
+
 class NoticeCreateRequest(BaseModel):
-    title:           str           = Field(..., min_length=3, max_length=200)
-    category:        Optional[str] = Field(default="General")
-    priority:        Optional[str] = Field(default="important", description="urgent | important | info")
-    content:         str           = Field(..., min_length=5, max_length=5000)
-    target_audience: Optional[str] = Field(default="All Students")
-    intercept_rms:   Optional[bool]= Field(default=True)
-    rms_category:    Optional[str] = Field(default="")
-    active:          Optional[bool]= Field(default=True)
-    expires_at:      Optional[str] = Field(default="")
+    title:             str           = Field(..., min_length=3, max_length=200)
+    category:          Optional[str] = Field(default="General")
+    priority:          Optional[str] = Field(default="important", description="urgent | important | info")
+    summary:           Optional[str] = Field(default="", max_length=300)
+    content:           str           = Field(..., min_length=5, max_length=5000)
+    target_audience:   Optional[str] = Field(default="All Students")
+    affected_audience: Optional[str] = Field(default=None)
+    intercept_rms:     Optional[bool]= Field(default=True)
+    rms_category:      Optional[str] = Field(default="")
+    keywords:          Optional[list[str]] = Field(default=None, max_length=20,
+                                                   description="Phrases students would type, e.g. ['duty leave', 'DL']")
+    active:            Optional[bool]= Field(default=None)
+    is_active:         Optional[bool]= Field(default=None)
+    expires_at:        Optional[str] = Field(default="")
+
+    @field_validator("expires_at")
+    @classmethod
+    def _check_expiry(cls, v):
+        return _validate_expiry(v)
 
 
 class NoticeUpdateRequest(BaseModel):
-    title:           Optional[str] = Field(None, min_length=3, max_length=200)
-    category:        Optional[str] = Field(None)
-    priority:        Optional[str] = Field(None)
-    content:         Optional[str] = Field(None, min_length=5, max_length=5000)
-    target_audience: Optional[str] = Field(None)
-    intercept_rms:   Optional[bool]= Field(None)
-    rms_category:    Optional[str] = Field(None)
-    active:          Optional[bool]= Field(None)
-    expires_at:      Optional[str] = Field(None)
+    title:             Optional[str] = Field(None, min_length=3, max_length=200)
+    category:          Optional[str] = Field(None)
+    priority:          Optional[str] = Field(None)
+    summary:           Optional[str] = Field(None, max_length=300)
+    content:           Optional[str] = Field(None, min_length=5, max_length=5000)
+    target_audience:   Optional[str] = Field(None)
+    affected_audience: Optional[str] = Field(None)
+    intercept_rms:     Optional[bool]= Field(None)
+    rms_category:      Optional[str] = Field(None)
+    keywords:          Optional[list[str]] = Field(None, max_length=20)
+    active:            Optional[bool]= Field(None)
+    is_active:         Optional[bool]= Field(None)
+    expires_at:        Optional[str] = Field(None)
+
+    @field_validator("expires_at")
+    @classmethod
+    def _check_expiry(cls, v):
+        return _validate_expiry(v)
+
+
+class NoticeMatchRequest(BaseModel):
+    subject:     str = Field(default="", max_length=300)
+    description: str = Field(default="", max_length=4000)
 
 

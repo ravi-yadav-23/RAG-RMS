@@ -21,6 +21,8 @@ from fastapi import APIRouter, HTTPException, Request, Query
 from pydantic import BaseModel, Field
 
 from rag.classifier import classify_and_answer, get_full_taxonomy
+from rag.notice_matcher import match_notices, AI_MIN_SCORE
+from api.notices import get_live_notices
 from api.limiter import limiter
 from api.models import AutoResolveRequest, AutoResolveResponse, AutoResolveRecord
 from api.analytics import (
@@ -65,6 +67,7 @@ class PreflightResponse(BaseModel):
     confidence: str          # "high" | "medium" | "low"
     category: CategorySuggestion
     deflected: bool = False  # True when student clicks Satisfied (set by frontend)
+    notice: Optional[dict] = None  # Live campus notice the AI judged directly relevant (if any)
 
     model_config = {"json_schema_extra": {"example": {
         "answer": "Duty leaves are typically updated within 3-5 working days after the event coordinator submits attendance logs.",
@@ -112,18 +115,34 @@ async def rms_preflight(request: Request, body: PreflightRequest):
         len(body.description),
     )
 
+    # Candidate notices: looser threshold than the typing banner, because the AI
+    # makes the final relevance call. Safety reports get no candidates.
+    candidates = match_notices(
+        f"{body.subject} {body.description}",
+        get_live_notices(),
+        min_score=AI_MIN_SCORE,
+        limit=2,
+    )
+
     try:
         # Run the CPU-bound Gemini call in a thread (same pattern as Stage 1 chat)
         result = await asyncio.to_thread(
             classify_and_answer,
             body.subject,
             body.description,
+            candidates,
         )
     except Exception as e:
         logger.error("[PREFLIGHT] Unexpected error: %s", e)
         raise HTTPException(status_code=500, detail=f"Classification failed: {e}")
 
     cat = result.get("category", {})
+    used_notice = next((n for n in candidates if n.get("id") == result.get("notice_id")), None)
+    logger.info(
+        "[PREFLIGHT] notice candidates=%s | AI used=%s",
+        [n.get("id") for n in candidates],
+        used_notice.get("id") if used_notice else None,
+    )
 
     return PreflightResponse(
         answer=result.get("answer", "Unable to process your query. Please fill in the form below."),
@@ -138,6 +157,7 @@ async def rms_preflight(request: Request, body: PreflightRequest):
             reasoning=cat.get("reasoning", ""),
         ),
         deflected=False,
+        notice=used_notice,
     )
 
 

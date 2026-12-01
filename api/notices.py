@@ -9,7 +9,7 @@ for issues the university is already actively addressing.
 import json
 import logging
 import threading
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Optional
 
@@ -20,120 +20,319 @@ _LOGS_DIR = _PROJECT_ROOT / "logs"
 _NOTICES_FILE = _LOGS_DIR / "notices.json"
 _LOCK = threading.Lock()
 
-_DEFAULT_NOTICES = [
-    {
-        "id": "notice-20261006-001",
-        "title": "End-Term Examination (ETE) Date-Sheet & Exam Clash Representation Window",
-        "category": "Examination",
-        "priority": "urgent",
-        "summary": "Provisional Date-Sheet for Autumn 2026 ETE released on UMS. Submit exam clash & NPTEL conflict representations by 30 Oct.",
-        "content": "The Provisional Date-Sheet for Autumn Term 2026 Theory & ETP End-Term Examinations has been published on UMS. Students facing course-level date clashes, two exams in consecutive slots, or collisions with registered NPTEL/Swayam certification exams can submit representations directly through the UMS Date-Sheet Clash Portal without filing individual RMS tickets. The representation window remains active until 30th October 2026, 5:00 PM.",
-        "target_audience": "All Regular & Backlog Students",
-        "affected_audience": "All Regular & Backlog Students",
-        "intercept_rms": True,
-        "rms_category": "Examination",
-        "date_posted": "2026-10-06T09:00:00+05:30",
-        "active": True,
-        "is_active": True,
-        "expires_at": "2026-10-30T23:59:59+05:30"
-    },
-    {
-        "id": "notice-20261006-002",
-        "title": "Duty Leave (DL) Submission Window & 75% Attendance Verification",
-        "category": "Academic & Attendance",
-        "priority": "important",
-        "summary": "Submit faculty-endorsed duty leave proofs for One India, Hackathons, and Sports meets before 30 Oct for attendance credit.",
-        "content": "Students who participated in university-approved events, Inter-University Sports meets, One India / Youth Vibe rehearsals, or national hackathons between August and October 2026 must ensure their faculty mentors have verified their Duty Leaves on UMS. All pending physical certificates and mentor endorsements will be processed automatically into student attendance records by the Academic Deanery. Attendance records will lock for ETE hall tickets on 30th October 2026.",
-        "target_audience": "All Enrolled Students",
-        "affected_audience": "All Enrolled Students",
-        "intercept_rms": True,
-        "rms_category": "Academics",
-        "date_posted": "2026-10-06T09:30:00+05:30",
-        "active": True,
-        "is_active": True,
-        "expires_at": "2026-10-30T23:59:59+05:30"
-    },
-    {
-        "id": "notice-20261006-003",
-        "title": "Even-Semester Fee Schedule & Merit Scholarship Auto-Deduction",
-        "category": "Fees & Accounts",
-        "priority": "urgent",
-        "summary": "Standard fee portal open without late fee until 30 Oct. LPUNEST and Sports merit scholarships auto-adjusted.",
-        "content": "The Accounts Division has opened the early-bird fee payment window for the upcoming semester. Merit-based scholarship rebates (LPUNEST, Sports, and Board Topper schemes) have been auto-adjusted against the gross tuition invoice on UMS Account Statement. Students availing education bank loans may download official demand letters directly from UMS >> Fee Statements >> Bank Loan Clearance. Zero late-fine window is valid till 30th October 2026.",
-        "target_audience": "All Enrolled Students",
-        "affected_audience": "All Enrolled Students",
-        "intercept_rms": True,
-        "rms_category": "Fee and Accounts",
-        "date_posted": "2026-10-06T10:00:00+05:30",
-        "active": True,
-        "is_active": True,
-        "expires_at": "2026-10-30T23:59:59+05:30"
-    },
-    {
-        "id": "notice-20261006-004",
-        "title": "Reappear / Re-evaluation & Scrutiny Result Declaration Window",
-        "category": "Examination",
-        "priority": "important",
-        "summary": "Scrutiny & Re-evaluation results for Summer Term / Supplementary exams updated on UMS Grade Card.",
-        "content": "Re-evaluation and scrutiny outcomes for Summer Term and Special Supplementary examinations are being progressively updated on the UMS Grade Card. Grade upgrades will automatically sync to your CGPA and prerequisite clearances within 48 hours of evaluation committee approval. Reappear fee refunds for upgraded passing grades are scheduled for automatic credit by 30th October 2026.",
-        "target_audience": "Students who applied for Re-evaluation / Scrutiny",
-        "affected_audience": "Students who applied for Re-evaluation / Scrutiny",
-        "intercept_rms": True,
-        "rms_category": "Examination",
-        "date_posted": "2026-10-06T10:30:00+05:30",
-        "active": True,
-        "is_active": True,
-        "expires_at": "2026-10-30T23:59:59+05:30"
-    },
-    {
-        "id": "notice-20261006-005",
-        "title": "Hostel Autumn Break Mess Rebate Registration & Winter Care Schedule",
-        "category": "Hostel & Mess",
-        "priority": "info",
-        "summary": "Apply on UMS Hostel Portal for mess rebate during October recess. Geyser maintenance ongoing across BH & GH.",
-        "content": "Hostel residents proceeding on approved leave for more than 7 consecutive days during the upcoming autumn recess are eligible for automatic mess fee rebate. Register your biometric gate-pass departure on the UMS Hostel module prior to check-out. Routine electrical inspection, solar geyser maintenance, and pest control will be carried out block-wise across BH-1 through BH-8 and GH-1 through GH-7 through 30th October 2026.",
-        "target_audience": "Hostel Residents (BH & GH)",
-        "affected_audience": "Hostel Residents (BH & GH)",
-        "intercept_rms": True,
-        "rms_category": "Residential Services",
-        "date_posted": "2026-10-06T11:00:00+05:30",
-        "active": True,
-        "is_active": True,
-        "expires_at": "2026-10-30T23:59:59+05:30"
-    },
-    {
-        "id": "notice-20261006-006",
-        "title": "Campus-Wide High-Speed Wi-Fi 6 Network Upgrade & Certificate Renewal",
-        "category": "IT & Infrastructure",
-        "priority": "info",
-        "summary": "New Wi-Fi 6 APs deployed across Blocks 30-38 and Central Library. Re-authenticate via LPU-Student SSID.",
-        "content": "The Division of Information Technology has deployed upgraded Wi-Fi 6 access points in Academic Blocks 30 through 38, UniMall, and Central Library. Students experiencing intermittent connectivity or MAC binding errors are advised to renew captive portal authentication at wifi.lpu.in or forget and reconnect to SSID 'LPU-Student'. Signal optimization and network load balancing are monitored 24/7 through 30th October 2026.",
-        "target_audience": "All Students & Faculty",
-        "affected_audience": "All Students & Faculty",
-        "intercept_rms": True,
-        "rms_category": "IT-Network/Internet/Wi-fi/UMS",
-        "date_posted": "2026-10-06T11:30:00+05:30",
-        "active": True,
-        "is_active": True,
-        "expires_at": "2026-10-30T23:59:59+05:30"
-    },
-    {
-        "id": "notice-20261006-007",
-        "title": "Revised Evening Campus Shuttle & City Transportation Timings",
-        "category": "Transportation",
-        "priority": "info",
-        "summary": "Additional evening shuttle runs deployed between Block 14, 38, BH-5, and Main Gate through 30 Oct.",
-        "content": "In view of late evening lab sessions, placement mock drives, and library extended hours, dedicated internal electric shuttle services will operate continuously between Academic Block 34, Central Library, BH-5/6, and Main Gate until 10:30 PM daily. Day-scholar express buses connecting Jalandhar, Phagwara, and Ludhiana routes will follow the updated Autumn timetable listed on UMS Transportation Services until 30th October 2026.",
-        "target_audience": "Day Scholars & Hostel Residents",
-        "affected_audience": "Day Scholars & Hostel Residents",
-        "intercept_rms": True,
-        "rms_category": "Student Services",
-        "date_posted": "2026-10-06T12:00:00+05:30",
-        "active": True,
-        "is_active": True,
-        "expires_at": "2026-10-30T23:59:59+05:30"
-    }
-]
+# LPU is in India: date-only or timezone-less expiry values are read as IST.
+_IST = timezone(timedelta(hours=5, minutes=30))
+
+
+def parse_expiry(value) -> Optional[datetime]:
+    """
+    Parse a notice's expires_at into an aware datetime.
+      ""/None            -> None (never expires)
+      "2026-12-01"       -> 2026-12-01 23:59:59 IST (valid through that whole day)
+      ISO with offset    -> as given;  ISO without offset -> IST
+    Unparseable values are logged and treated as "never expires".
+    """
+    if not value or not str(value).strip():
+        return None
+    s = str(value).strip()
+    try:
+        if len(s) == 10:  # YYYY-MM-DD from the admin date picker
+            d = datetime.strptime(s, "%Y-%m-%d")
+            return d.replace(hour=23, minute=59, second=59, tzinfo=_IST)
+        dt = datetime.fromisoformat(s.replace("Z", "+00:00"))
+        return dt if dt.tzinfo else dt.replace(tzinfo=_IST)
+    except ValueError:
+        logger.warning("[NOTICES] Unparseable expires_at %r — treating as no expiry.", value)
+        return None
+
+
+def is_expired(notice: dict, now: Optional[datetime] = None) -> bool:
+    expiry = parse_expiry(notice.get("expires_at"))
+    return bool(expiry and expiry < (now or datetime.now(timezone.utc)))
+
+
+def _clean_keywords(raw) -> list[str]:
+    """Accept a list or comma-separated string; return trimmed, de-duplicated keywords."""
+    if not raw:
+        return []
+    items = raw.split(",") if isinstance(raw, str) else list(raw)
+    out, seen = [], set()
+    for k in items:
+        k = str(k).strip()
+        if k and k.lower() not in seen:
+            seen.add(k.lower())
+            out.append(k[:40])
+    return out[:20]
+
+_DEFAULT_NOTICES = [   {   'id': 'notice-20261201-018',
+        'title': 'Capstone Project & Internship Report Submission Deadline',
+        'category': 'Academic & Attendance',
+        'priority': 'important',
+        'summary': 'Final-year capstone and summer internship reports must be uploaded on UMS by '
+                   '16 Dec, followed by viva.',
+        'content': 'Final-year students must upload their capstone project report and summer '
+                   'internship report (with the company certificate) on UMS > Academics > '
+                   'Project/Internship by 16 December 2026. The plagiarism report must show less '
+                   'than 15% similarity. Viva-voce will be held from 18 to 22 December 2026; the '
+                   'schedule will be shared by the department. Late uploads will be evaluated only '
+                   'with HOD approval.',
+        'target_audience': 'Final-Year Students',
+        'affected_audience': 'Final-Year Students',
+        'intercept_rms': True,
+        'rms_category': 'Academics',
+        'keywords': [   'capstone',
+                        'project report',
+                        'internship report',
+                        'viva',
+                        'plagiarism report'],
+        'date_posted': '2026-12-01T04:28:55.104530+00:00',
+        'created_at': '2026-12-01T04:28:55.104530+00:00',
+        'active': True,
+        'is_active': True,
+        'expires_at': '2026-12-31'},
+    {   'id': 'notice-20261201-017',
+        'title': 'Make-Up Classes & Extra Lectures Schedule (5–13 Dec)',
+        'category': 'Academic & Attendance',
+        'priority': 'info',
+        'summary': 'Make-up classes for lectures lost to holidays and events run 5–13 Dec, '
+                   'including Saturdays. Timetable is on UMS.',
+        'content': 'To cover lectures lost to holidays and university events, make-up classes will '
+                   'be held from 5 to 13 December 2026, including Saturdays. The updated timetable '
+                   'is on UMS > Academics > Time Table. Attendance in make-up classes counts '
+                   'toward the 75% requirement. Students with clashes between make-up classes '
+                   'should inform their class coordinator.',
+        'target_audience': 'All Enrolled Students',
+        'affected_audience': 'All Enrolled Students',
+        'intercept_rms': True,
+        'rms_category': 'Academics',
+        'keywords': [   'make up class',
+                        'makeup class',
+                        'extra class',
+                        'extra lecture',
+                        'timetable clash'],
+        'date_posted': '2026-12-01T04:28:55.081903+00:00',
+        'created_at': '2026-12-01T04:28:55.081903+00:00',
+        'active': True,
+        'is_active': True,
+        'expires_at': '2026-12-31'},
+    {   'id': 'notice-20261201-016',
+        'title': 'Attendance Shortage List & Condonation Requests',
+        'category': 'Academic & Attendance',
+        'priority': 'urgent',
+        'summary': 'Students below 75% attendance are listed on UMS. Medical condonation requests '
+                   'must reach the HOD by 14 Dec.',
+        'content': 'The list of students below the 75% attendance requirement for the Autumn Term '
+                   '2026 is available on UMS > Academics > Attendance. Students with a genuine '
+                   'medical reason may apply for condonation with a medical certificate attested '
+                   'by the University Hospital, through their Head of Department, by 14 December '
+                   '2026. Students not cleared will be detained from the related ETE and must '
+                   're-register the course.',
+        'target_audience': 'All Enrolled Students',
+        'affected_audience': 'All Enrolled Students',
+        'intercept_rms': True,
+        'rms_category': 'Academics',
+        'keywords': [   'attendance shortage',
+                        'short attendance',
+                        'condonation',
+                        'detained',
+                        'medical certificate'],
+        'date_posted': '2026-12-01T04:28:55.058434+00:00',
+        'created_at': '2026-12-01T04:28:55.058434+00:00',
+        'active': True,
+        'is_active': True,
+        'expires_at': '2026-12-31'},
+    {   'id': 'notice-20261201-015',
+        'title': 'CA Marks Display & Discrepancy Window',
+        'category': 'Academic & Attendance',
+        'priority': 'important',
+        'summary': 'Final Continuous Assessment (CA) marks are visible on UMS. Report missing or '
+                   'wrong CA marks to your course faculty by 12 Dec.',
+        'content': 'Final Continuous Assessment (CA) marks for the Autumn Term 2026 are now '
+                   'displayed on UMS > Academics > Marks. Students who find missing, wrong or zero '
+                   'marks for a CA, quiz or assignment must raise it with the course faculty, with '
+                   'proof of submission, by 12 December 2026. Marks will be frozen and sent to the '
+                   'Examination Cell after this date and cannot be changed later.',
+        'target_audience': 'All Enrolled Students',
+        'affected_audience': 'All Enrolled Students',
+        'intercept_rms': True,
+        'rms_category': 'Academics',
+        'keywords': [   'CA marks',
+                        'continuous assessment',
+                        'marks not uploaded',
+                        'wrong marks',
+                        'assignment marks'],
+        'date_posted': '2026-12-01T04:28:55.036323+00:00',
+        'created_at': '2026-12-01T04:28:55.036323+00:00',
+        'active': True,
+        'is_active': True,
+        'expires_at': '2026-12-31'},
+    {   'id': 'notice-20261201-014',
+        'title': 'Even-Semester (Jan 2027) Course Registration & Elective Selection',
+        'category': 'Academic & Attendance',
+        'priority': 'urgent',
+        'summary': 'Course registration and open/departmental elective selection for Jan 2027 is '
+                   'open on UMS until 18 Dec.',
+        'content': 'Course registration for the Even Semester starting January 2027 is open on UMS '
+                   '> Academics > Course Registration until 18 December 2026. Students must choose '
+                   'their open and departmental electives in the same window; seats are filled '
+                   'first-come, first-served. Students with backlog courses must register them '
+                   'before electives. If a course shows a prerequisite or seat-full error, contact '
+                   "your Head of Department's office before 18 December.",
+        'target_audience': 'All Enrolled Students',
+        'affected_audience': 'All Enrolled Students',
+        'intercept_rms': True,
+        'rms_category': 'Academics',
+        'keywords': [   'course registration',
+                        'elective selection',
+                        'open elective',
+                        'departmental elective',
+                        'prerequisite error'],
+        'date_posted': '2026-12-01T04:28:54.998866+00:00',
+        'created_at': '2026-12-01T04:28:54.998866+00:00',
+        'active': True,
+        'is_active': True,
+        'expires_at': '2026-12-31'},
+    {   'id': 'notice-20261201-013',
+        'title': 'Winter Timings for Campus Shuttle & Day-Scholar Buses',
+        'category': 'Transportation',
+        'priority': 'info',
+        'summary': 'From 1 Dec, the last campus shuttle leaves at 9:00 PM and day-scholar buses '
+                   'depart 30 minutes earlier.',
+        'content': 'Due to fog and early sunset, winter timings apply from 1 December 2026 to 31 '
+                   'December 2026. The internal campus shuttle between the Main Gate, Central '
+                   'Library, Block 34 and BH-5/6 will run until 9:00 PM. Day-scholar buses to '
+                   'Jalandhar, Phagwara and Ludhiana will leave campus at 4:30 PM instead of 5:00 '
+                   'PM. Updated route charts are available on UMS > Transport.',
+        'target_audience': 'Day Scholars & Hostel Residents',
+        'affected_audience': 'Day Scholars & Hostel Residents',
+        'intercept_rms': True,
+        'rms_category': 'Student Services',
+        'keywords': ['shuttle', 'bus timing', 'day scholar bus', 'transport'],
+        'date_posted': '2026-12-01T04:26:03.102682+00:00',
+        'created_at': '2026-12-01T04:26:03.102682+00:00',
+        'active': True,
+        'is_active': True,
+        'expires_at': '2026-12-31'},
+    {   'id': 'notice-20261201-012',
+        'title': "Wi-Fi Maintenance in Boys' Hostels (BH-1 to BH-6)",
+        'category': 'IT & Infrastructure',
+        'priority': 'info',
+        'summary': 'Night-time Wi-Fi maintenance in BH-1 to BH-6, 12 AM–4 AM until 20 Dec. Short '
+                   'outages expected.',
+        'content': "The Division of Information Technology is replacing access points in Boys' "
+                   'Hostels BH-1 to BH-6. Wi-Fi in these blocks may be unavailable between 12:00 '
+                   'AM and 4:00 AM until 20 December 2026. If the LPU-Student network does not '
+                   'reconnect after maintenance, forget the network and log in again through the '
+                   'captive portal. Outages outside the maintenance hours should be reported '
+                   'through RMS with the room number.',
+        'target_audience': 'Residents of BH-1 to BH-6',
+        'affected_audience': 'Residents of BH-1 to BH-6',
+        'intercept_rms': True,
+        'rms_category': 'IT-Network/Internet/Wi-fi/UMS',
+        'keywords': [   'wi-fi',
+                        'wifi not working',
+                        'LPU-Student',
+                        'captive portal',
+                        'hostel internet'],
+        'date_posted': '2026-12-01T04:26:03.084074+00:00',
+        'created_at': '2026-12-01T04:26:03.084074+00:00',
+        'active': True,
+        'is_active': True,
+        'expires_at': '2026-12-31'},
+    {   'id': 'notice-20261201-011',
+        'title': 'Even-Semester (Jan 2027) Fee Payment Window & Scholarship Adjustment',
+        'category': 'Fees & Accounts',
+        'priority': 'urgent',
+        'summary': 'Pay even-semester fee without late fine until 31 Dec. Scholarships are already '
+                   'deducted on the UMS fee statement.',
+        'content': 'The Accounts Division has opened the fee payment window for the Even Semester '
+                   'starting January 2027. Fees paid on or before 31 December 2026 attract no late '
+                   'fine. LPUNEST, sports and board-topper scholarships have been auto-adjusted on '
+                   'the UMS fee statement. Students paying through an education bank loan can '
+                   'download the fee demand letter from UMS > Accounts. Scholarship mismatches '
+                   'should be reported to the Accounts Division with the scholarship letter.',
+        'target_audience': 'All Enrolled Students',
+        'affected_audience': 'All Enrolled Students',
+        'intercept_rms': True,
+        'rms_category': 'Fee and Accounts',
+        'keywords': ['fee payment', 'late fine', 'scholarship', 'demand letter', 'bank loan'],
+        'date_posted': '2026-12-01T04:26:03.061737+00:00',
+        'created_at': '2026-12-01T04:26:03.061737+00:00',
+        'active': True,
+        'is_active': True,
+        'expires_at': '2026-12-31'},
+    {   'id': 'notice-20261201-010',
+        'title': 'Winter Vacation Hostel Leave & Mess Rebate Registration',
+        'category': 'Hostel & Mess',
+        'priority': 'important',
+        'summary': 'Register hostel leave on UMS by 20 Dec for winter vacation. Leave of 7+ days '
+                   'gets an automatic mess rebate.',
+        'content': 'Hostel residents going home for the winter vacation (24 December 2026 to 4 '
+                   'January 2027) must register their leave and biometric gate-pass departure on '
+                   'the UMS Hostel module by 20 December 2026. Leave of more than 7 consecutive '
+                   'days qualifies for an automatic mess fee rebate, credited to the UMS account '
+                   'statement in January. Students staying back during the vacation will be '
+                   'shifted to BH-2 and GH-3, where the mess stays open.',
+        'target_audience': 'All Hostel Residents (BH & GH)',
+        'affected_audience': 'All Hostel Residents (BH & GH)',
+        'intercept_rms': True,
+        'rms_category': 'Residential Services',
+        'keywords': [   'mess rebate',
+                        'winter vacation',
+                        'hostel leave',
+                        'gate pass',
+                        'staying in hostel'],
+        'date_posted': '2026-12-01T04:26:03.041954+00:00',
+        'created_at': '2026-12-01T04:26:03.041954+00:00',
+        'active': True,
+        'is_active': True,
+        'expires_at': '2026-12-31'},
+    {   'id': 'notice-20261201-009',
+        'title': 'Duty Leave (DL) Final Approval Window Before Attendance Lock',
+        'category': 'Academic & Attendance',
+        'priority': 'important',
+        'summary': 'Pending DLs for November events (SDMA, sports meets, hackathons, One India) '
+                   'must be verified by mentors before 15 Dec.',
+        'content': 'Students who took part in university-approved activities in November 2026, '
+                   'including SDMA events, Inter-University sports meets, hackathons and One India '
+                   '/ Youth Vibe rehearsals, must make sure their faculty mentor has approved the '
+                   'Duty Leave on UMS. DLs not reflected in attendance should be reported to the '
+                   'event coordinator with the participation certificate. Attendance for ETE '
+                   'eligibility locks on 15 December 2026; DLs approved after this date will not '
+                   'be counted.',
+        'target_audience': 'All Enrolled Students',
+        'affected_audience': 'All Enrolled Students',
+        'intercept_rms': True,
+        'rms_category': 'Academics',
+        'keywords': ['duty leave', 'DL', 'attendance not updated', 'SDMA', 'sports meet'],
+        'date_posted': '2026-12-01T04:26:03.020124+00:00',
+        'created_at': '2026-12-01T04:26:03.020124+00:00',
+        'active': True,
+        'is_active': True,
+        'expires_at': '2026-12-31'},
+    {   'id': 'notice-20261201-008',
+        'title': 'End-Term Examination (ETE) December 2026: Hall Tickets & Final Date-Sheet',
+        'category': 'Examination',
+        'priority': 'urgent',
+        'summary': 'Final ETE date-sheet is live on UMS. Download hall tickets from 8 Dec. Exam '
+                   'clash requests close 10 Dec.',
+        'content': 'The final date-sheet for the Autumn Term 2026 End-Term Examinations (ETE) has '
+                   'been published on UMS. Hall tickets can be downloaded from 8 December 2026 and '
+                   'are issued only to students meeting the 75% attendance requirement. Students '
+                   'with two exams in the same slot or a clash with a registered NPTEL/Swayam exam '
+                   'must submit a clash representation through UMS before 10 December 2026. Hall '
+                   'ticket name or photo errors should be reported to the Examination Cell, Block '
+                   '27, before 12 December.',
+        'target_audience': 'All Enrolled Students',
+        'affected_audience': 'All Enrolled Students',
+        'intercept_rms': True,
+        'rms_category': 'Examination',
+        'keywords': ['hall ticket', 'admit card', 'date sheet', 'exam clash', 'NPTEL clash'],
+        'date_posted': '2026-12-01T04:26:02.984499+00:00',
+        'created_at': '2026-12-01T04:26:02.984499+00:00',
+        'active': True,
+        'is_active': True,
+        'expires_at': '2026-12-31'}]
 
 
 def _ensure_storage() -> list[dict]:
@@ -183,31 +382,40 @@ def _normalize_notice(n: dict) -> dict:
     if "affected_audience" not in item or not item["affected_audience"]:
         item["affected_audience"] = item.get("target_audience", "All Students")
 
+    item["keywords"] = _clean_keywords(item.get("keywords"))
+    item["is_expired"] = is_expired(item)
+    # "Live" = what students see and what the matcher / AI may use.
+    item["is_live"] = is_act and not item["is_expired"]
+
     return item
 
 
 def get_notices(active_only: bool = False, category: Optional[str] = None) -> list[dict]:
-    """Retrieve notices, optionally filtered by active status or category."""
+    """
+    Retrieve notices, optionally filtered by category.
+    active_only=True returns only LIVE notices: active AND not past expires_at.
+    """
     with _LOCK:
         notices = [_normalize_notice(n) for n in _ensure_storage()]
 
     if active_only:
-        notices = [n for n in notices if n.get("is_active", True) is not False]
+        notices = [n for n in notices if n["is_live"]]
 
     if category:
         cat_lower = category.strip().lower()
         notices = [n for n in notices if cat_lower in (n.get("category") or "").lower()]
 
-    # Sort: Urgent first, then Important, then Info; then newest date first
+    # Sort: Urgent first, then Important, then Info; newest first within a priority.
+    # Two stable sorts: newest-first by date, then by priority.
     priority_order = {"urgent": 0, "important": 1, "info": 2}
-    notices.sort(
-        key=lambda n: (
-            priority_order.get(str(n.get("priority", "info")).lower(), 3),
-            str(n.get("created_at", n.get("date_posted", "")))
-        ),
-        reverse=False
-    )
+    notices.sort(key=lambda n: str(n.get("created_at") or n.get("date_posted") or ""), reverse=True)
+    notices.sort(key=lambda n: priority_order.get(str(n.get("priority", "info")).lower(), 3))
     return notices
+
+
+def get_live_notices() -> list[dict]:
+    """Active, unexpired notices — the only ones the matcher and the AI should ever see."""
+    return get_notices(active_only=True)
 
 
 def get_notice(notice_id: str) -> Optional[dict]:
@@ -234,23 +442,33 @@ def create_notice(data: dict) -> dict:
             seq += 1
             notice_id = f"notice-{date_str}-{seq:03d}"
 
-        is_act = bool(data.get("is_active", data.get("active", True)))
-        summary_val = data.get("summary", "").strip()
-        content_val = data.get("content", "").strip()
+        def _s(key: str, default: str = "") -> str:
+            """String field that tolerates missing keys AND explicit nulls."""
+            return (data.get(key) or default).strip()
+
+        is_act_raw = data.get("is_active")
+        if is_act_raw is None:
+            is_act_raw = data.get("active")
+        is_act = True if is_act_raw is None else bool(is_act_raw)
+
+        summary_val = _s("summary")
+        content_val = _s("content")
         if not summary_val and content_val:
             summary_val = content_val[:140]
+        audience = _s("affected_audience") or _s("target_audience") or "All Students"
 
         new_notice = {
             "id": notice_id,
-            "title": data.get("title", "").strip(),
-            "category": data.get("category", "General").strip(),
-            "priority": data.get("priority", "important").strip().lower(),
+            "title": _s("title"),
+            "category": _s("category", "General") or "General",
+            "priority": (_s("priority", "important") or "important").lower(),
             "summary": summary_val,
             "content": content_val,
-            "target_audience": data.get("affected_audience", data.get("target_audience", "All Students")).strip(),
-            "affected_audience": data.get("affected_audience", data.get("target_audience", "All Students")).strip(),
+            "target_audience": audience,
+            "affected_audience": audience,
             "intercept_rms": bool(data.get("intercept_rms", True)),
-            "rms_category": data.get("rms_category", "").strip(),
+            "rms_category": (data.get("rms_category") or "").strip(),
+            "keywords": _clean_keywords(data.get("keywords")),
             "date_posted": now_dt.isoformat(),
             "created_at": now_dt.isoformat(),
             "active": is_act,
@@ -276,16 +494,25 @@ def update_notice(notice_id: str, data: dict) -> Optional[dict]:
             return None
 
         for field in ("title", "category", "priority", "summary", "content", "target_audience",
-                      "affected_audience", "intercept_rms", "rms_category", "active", "is_active", "expires_at"):
+                      "affected_audience", "intercept_rms", "rms_category"):
             if field in data and data[field] is not None:
                 found[field] = data[field]
 
-        if "is_active" in data:
-            found["active"] = bool(data["is_active"])
-            found["is_active"] = bool(data["is_active"])
-        elif "active" in data:
-            found["active"] = bool(data["active"])
-            found["is_active"] = bool(data["active"])
+        # Keep both audience keys in sync (admin form sends affected_audience).
+        if data.get("affected_audience"):
+            found["target_audience"] = data["affected_audience"]
+
+        if data.get("keywords") is not None:
+            found["keywords"] = _clean_keywords(data["keywords"])
+
+        # expires_at: "" or null explicitly sent = clear the expiry.
+        if "expires_at" in data:
+            found["expires_at"] = (data["expires_at"] or "").strip()
+
+        if data.get("is_active") is not None:
+            found["active"] = found["is_active"] = bool(data["is_active"])
+        elif data.get("active") is not None:
+            found["active"] = found["is_active"] = bool(data["active"])
 
         found["updated_at"] = datetime.now(timezone.utc).isoformat()
         _save_notices(notices)
@@ -333,15 +560,14 @@ def get_notices_stats() -> dict:
     with _LOCK:
         notices = [_normalize_notice(n) for n in _ensure_storage()]
     total = len(notices)
-    active = sum(1 for n in notices if n.get("is_active", True))
-    urgent = sum(1 for n in notices if n.get("is_active", True) and str(n.get("priority")).lower() == "urgent")
-    intercept_count = sum(1 for n in notices if n.get("is_active", True) and n.get("intercept_rms"))
+    live = [n for n in notices if n["is_live"]]
     categories = sorted(list({n.get("category", "General") for n in notices if n.get("category")}))
     return {
         "total": total,
-        "active": active,
-        "urgent": urgent,
-        "interceptors": intercept_count,
+        "active": len(live),   # what students actually see (active AND unexpired)
+        "expired": sum(1 for n in notices if n["is_active"] and n["is_expired"]),
+        "urgent": sum(1 for n in live if str(n.get("priority")).lower() == "urgent"),
+        "interceptors": sum(1 for n in live if n.get("intercept_rms")),
         "categories": categories,
     }
 

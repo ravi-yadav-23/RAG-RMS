@@ -119,6 +119,15 @@ TASK 1 — ANSWER & ISSUE RESOLUTION:
 - Always end your answer with a **Sources:** citation line mentioning the relevant policy document(s).
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+📢 ACTIVE CAMPUS NOTICES RULE:
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+The ACTIVE CAMPUS NOTICES section below lists current, official announcements that may relate to this issue.
+- A notice is RELEVANT only if it directly addresses the student's specific problem (same issue, same affected service/process), not merely the same broad topic. Example: a "mess rebate registration" notice is NOT relevant to a complaint about mess food quality.
+- If a notice is relevant: START the answer with what the notice says (what is happening, the deadline or valid-until date, and what the student should do). Tell the student that if the notice covers their issue they may not need to raise an RMS. Cite it in Sources as "Campus Notice: <notice title>". Set "notice_id" to that notice's id.
+- If no notice is relevant: ignore the notices completely and set "notice_id" to null.
+- Notices are current, so the past-year date caveat does not apply to them.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 ⛔ HARD RULE — NO INVENTED APPLICATION PATHS:
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 You MUST NOT mention ANY of the following unless the exact text appears in the OFFICIAL POLICY DOCUMENTS provided above:
@@ -217,6 +226,11 @@ TAXONOMY:
 {taxonomy}
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+ACTIVE CAMPUS NOTICES:
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+{notices}
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 OFFICIAL UNIVERSITY POLICY DOCUMENTS:
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 {rag_context}
@@ -228,6 +242,7 @@ Return ONLY valid JSON matching this exact structure (no markdown fences around 
 {{
   "answer": "Clear explanation of the policy, timeline, and procedure.\\n\\n**Sources:** Official Policy Name, Section X.X",
   "confidence": "high",
+  "notice_id": null,
   "category": {{
     "category_type": "Academic and Administrative Issues",
     "master_category": "PEP (Centre for Professional Enhancement)",
@@ -369,13 +384,21 @@ def validate_and_sanitize_category(cat: dict) -> dict:
 # Main RAG + Classifier function
 # ─────────────────────────────────────────────────────────────────────────────
 
-def classify_and_answer(subject: str, description: str) -> dict:
+def classify_and_answer(subject: str, description: str, notices: Optional[list[dict]] = None) -> dict:
     """
     RAG-powered dual-task resolver:
       1. Retrieves relevant policy chunks from ChromaDB & BM25
       2. Reranks with cross-encoder
-      3. Calls Gemini with both the RAG context and the taxonomy to answer & classify
+      3. Calls Gemini with the RAG context, candidate campus notices, and the taxonomy
+         to answer & classify
+
+    Args:
+        notices: Candidate live notices pre-selected by rag.notice_matcher. The model
+                 decides which (if any) is directly relevant and returns its id in
+                 "notice_id"; any id not in this list is discarded.
     """
+    from rag.notice_matcher import format_notices_for_prompt
+    notices = notices or []
     import google.generativeai as genai
     genai.configure(api_key=config.GEMINI_API_KEY)  # idempotent — safe to call multiple times
 
@@ -408,6 +431,7 @@ def classify_and_answer(subject: str, description: str) -> dict:
 
     system_prompt = _CLASSIFIER_SYSTEM_PROMPT.format(
         taxonomy=taxonomy_str,
+        notices=format_notices_for_prompt(notices),
         rag_context=rag_context_text,
     )
 
@@ -445,6 +469,11 @@ Please analyze the official policy documents to resolve this student issue and c
         cat = parsed.get("category", {})
         parsed["category"] = validate_and_sanitize_category(cat)
 
+        # Only accept a notice id that we actually offered to the model.
+        offered_ids = {n.get("id") for n in notices}
+        if parsed.get("notice_id") not in offered_ids:
+            parsed["notice_id"] = None
+
         # Trust RAG confidence if high
         if rag_confidence == "high" and parsed.get("confidence") != "low":
             parsed["confidence"] = "high"
@@ -476,6 +505,7 @@ def _fallback_response(subject: str, description: str, error: str) -> dict:
             "to the concerned department."
         ),
         "confidence": "low",
+        "notice_id": None,
         "category": {
             "category_type": "Academic and Administrative Issues",
             "master_category": "Academics",

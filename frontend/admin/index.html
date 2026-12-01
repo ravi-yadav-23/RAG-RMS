@@ -794,6 +794,11 @@
           <label class="form-label" style="font-size:12px">Matching RMS Category (to auto-intercept)</label>
           <input class="form-control" id="notice-form-rms-category" type="text" placeholder="e.g. Fees & Accounts, Hostel, Examination" style="font-size:12px;padding:6px 10px" />
         </div>
+        <div class="form-group" style="margin-top:10px;margin-bottom:0">
+          <label class="form-label" style="font-size:12px">Match Keywords (comma-separated)</label>
+          <input class="form-control" id="notice-form-keywords" type="text" placeholder="e.g. duty leave, DL, attendance verification" style="font-size:12px;padding:6px 10px" />
+          <div class="form-hint">Words students would actually type about this issue. Use specific phrases (e.g. "geyser", "mess rebate"), not broad ones like "hostel" or "campus". Common synonyms (DL = duty leave, bus = shuttle) are matched automatically.</div>
+        </div>
       </div>
 
       <div style="display:flex;align-items:center;gap:10px;margin-top:14px">
@@ -3176,8 +3181,9 @@ function renderNotices() {
   const status = noticeFilter.status;
 
   let filtered = allNotices.filter(n => {
-    if (status === 'active' && !n.is_active) return false;
-    if (status === 'inactive' && n.is_active) return false;
+    // "active" = live on the student board (active AND not expired)
+    if (status === 'active' && !n.is_live) return false;
+    if (status === 'inactive' && n.is_live) return false;
     if (cat && n.category !== cat) return false;
     if (prio && n.priority !== prio) return false;
     if (search) {
@@ -3230,6 +3236,8 @@ function renderNotices() {
             <span style="font-size:11.5px;font-weight:600;color:#c9d1d9;background:#21262d;border:1px solid #30363d;padding:4px 10px;border-radius:6px">${esc(notice.category || 'General')}</span>
             ${notice.intercept_rms ? `<span style="font-size:11.5px;font-weight:600;color:#c084fc;background:rgba(192,132,252,0.12);border:1px solid rgba(192,132,252,0.35);padding:4px 10px;border-radius:6px;display:inline-flex;align-items:center;gap:4px" title="Students with this issue will be informed directly not to log redundant tickets">&#128737; Intercepts RMS (${esc(notice.rms_category || notice.category)})</span>` : ''}
             ${!isActive ? `<span style="background:#21262d;color:#8b949e;border:1px solid #30363d;font-size:11px;font-weight:700;padding:4px 8px;border-radius:6px">&#9711; INACTIVE (DRAFT)</span>` : ''}
+            ${notice.is_expired ? `<span style="background:rgba(218,54,51,0.15);color:#f87171;border:1px solid rgba(218,54,51,0.4);font-size:11px;font-weight:700;padding:4px 8px;border-radius:6px" title="Past its Valid Until date: hidden from students and from AI matching. Edit the expiry to republish.">&#9200; EXPIRED</span>` : ''}
+            ${(notice.keywords || []).length ? `<span style="font-size:11px;color:#8b949e" title="Match keywords">&#128273; ${esc(notice.keywords.join(', '))}</span>` : ''}
           </div>
           <div>
             <button 
@@ -3293,6 +3301,7 @@ function openNoticeModal(mode, noticeId = null) {
     document.getElementById('notice-form-expires').value = notice.expires_at ? notice.expires_at.split('T')[0] : '';
     document.getElementById('notice-form-intercept').checked = !!notice.intercept_rms;
     document.getElementById('notice-form-rms-category').value = notice.rms_category || '';
+    document.getElementById('notice-form-keywords').value = (notice.keywords || []).join(', ');
     document.getElementById('notice-form-active').checked = !!notice.is_active;
     document.getElementById('notice-submit-btn').textContent = 'Update Notice';
   } else {
@@ -3306,6 +3315,7 @@ function openNoticeModal(mode, noticeId = null) {
     document.getElementById('notice-form-expires').value = '';
     document.getElementById('notice-form-intercept').checked = true;
     document.getElementById('notice-form-rms-category').value = 'Fees & Accounts';
+    document.getElementById('notice-form-keywords').value = '';
     document.getElementById('notice-form-active').checked = true;
     document.getElementById('notice-submit-btn').textContent = 'Save & Publish Notice';
   }
@@ -3324,6 +3334,8 @@ async function submitNotice() {
   const expires = document.getElementById('notice-form-expires').value || null;
   const intercept = document.getElementById('notice-form-intercept').checked;
   const rmsCategory = (document.getElementById('notice-form-rms-category').value || '').trim();
+  const keywords = (document.getElementById('notice-form-keywords').value || '')
+    .split(',').map(k => k.trim()).filter(Boolean);
   const isActive = document.getElementById('notice-form-active').checked;
 
   const errEl = document.getElementById('notice-form-error');
@@ -3345,6 +3357,7 @@ async function submitNotice() {
     expires_at: expires,
     intercept_rms: intercept,
     rms_category: rmsCategory,
+    keywords,
     is_active: isActive,
   };
 

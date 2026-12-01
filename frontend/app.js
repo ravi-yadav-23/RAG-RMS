@@ -103,20 +103,35 @@ function App() {
       .finally(() => setNoticesLoading(false));
   }, []);
 
-  // Real-time Notice Interceptor: matches active notices against student's typed query
-  const matchedNotice = useMemo(() => {
-    const text = (subject + " " + description).toLowerCase().trim();
-    if (text.length < 3 || !notices || notices.length === 0) return null;
-    return notices.find(n => {
-      if (!n.intercept_rms) return false;
-      const rmsCat = (n.rms_category || "").toLowerCase();
-      const cat = (n.category || "").toLowerCase();
-      const titleWords = (n.title || "").toLowerCase().split(/\s+/).filter(w => w.length > 3);
-      if (rmsCat && text.includes(rmsCat)) return true;
-      if (cat && text.includes(cat)) return true;
-      return titleWords.some(w => text.includes(w));
-    });
-  }, [subject, description, notices]);
+  // Real-time Notice Interceptor: the server matches live (active + unexpired) notices
+  // against what the student types. One matcher (rag/notice_matcher.py) serves this
+  // banner, the preflight AI and the chatbot, so they always agree.
+  const [matchedNotice, setMatchedNotice] = useState(null);
+  const [dismissedNoticeIds, setDismissedNoticeIds] = useState([]);
+
+  useEffect(() => {
+    const text = (subject + " " + description).trim();
+    if (text.length < 3 || notices.length === 0) {
+      setMatchedNotice(null);
+      return;
+    }
+    const controller = new AbortController();
+    const timer = setTimeout(() => {
+      fetch("/api/notices/match", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ subject, description }),
+        signal: controller.signal,
+      })
+        .then(res => (res.ok ? res.json() : null))
+        .then(data => setMatchedNotice(data && data.notice ? data.notice : null))
+        .catch(err => { if (err.name !== "AbortError") console.warn("Notice match failed:", err); });
+    }, 400); // debounce: wait until the student pauses typing
+    return () => { clearTimeout(timer); controller.abort(); };
+  }, [subject, description, notices.length]);
+
+  const visibleMatchedNotice =
+    matchedNotice && !dismissedNoticeIds.includes(matchedNotice.id) ? matchedNotice : null;
 
   // Load Taxonomy on Mount with automatic retry and timeout
   useEffect(() => {
@@ -1026,7 +1041,7 @@ function App() {
                               >
                                 <span className="nb-callout-icon" style={{ fontSize: "22px", lineHeight: "1", flexShrink: 0, marginTop: "1px" }}>🛡️</span>
                                 <div className="nb-callout-text" style={{ fontSize: "13px", color: "#4c1d95", lineHeight: "1.5" }}>
-                                  <strong style={{ color: "#6d28d9" }}>RMS Ticket Not Required:</strong> This issue is already officially acknowledged and in progress. Submitting an RMS request for this issue is not needed.
+                                  <strong style={{ color: "#6d28d9" }}>Already Being Handled:</strong> This issue is officially acknowledged and in progress. If it matches your problem, you don't need to raise an RMS request for it.
                                 </div>
                               </div>
                             )}
@@ -1475,26 +1490,42 @@ function App() {
                       </div>
 
                       {/* Real-time Notice Match Interceptor Banner */}
-                      {matchedNotice && (
+                      {visibleMatchedNotice && (
                         <div className="notice-match-interceptor-banner">
                           <div className="nmi-icon">🛡️</div>
                           <div className="nmi-content">
                             <div className="nmi-heading">
-                              <strong>⚠️ Active Campus Alert:</strong> {matchedNotice.title}
+                              <strong>📢 Related Active Notice:</strong> {visibleMatchedNotice.title}
                             </div>
                             <div className="nmi-desc">
-                              {matchedNotice.summary}
+                              {visibleMatchedNotice.summary}
                             </div>
+                            {visibleMatchedNotice.matched_terms && visibleMatchedNotice.matched_terms.length > 0 && (
+                              <div className="nmi-desc" style={{ fontSize: "12px", opacity: 0.8 }}>
+                                Matched on: {visibleMatchedNotice.matched_terms.join(", ")}
+                                {visibleMatchedNotice.expires_at && (
+                                  <> · Valid until {new Date(visibleMatchedNotice.expires_at).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" })}</>
+                                )}
+                              </div>
+                            )}
                             <div className="nmi-callout">
-                              📢 <strong>University teams are already actively handling this campus-wide.</strong> You do not need to write an RMS ticket for this issue.
+                              <strong>If this notice covers your issue, the university is already handling it</strong> and you don't need to raise an RMS. If your issue is different, continue below.
                             </div>
                             <div className="nmi-actions">
-                              <button 
-                                type="button" 
+                              <button
+                                type="button"
                                 className="btn-nmi-view"
                                 onClick={() => setActiveTab("noticeboard")}
                               >
                                 View Notice Updates &amp; Guidance →
+                              </button>
+                              <button
+                                type="button"
+                                className="btn-nmi-view"
+                                style={{ background: "transparent", marginLeft: "8px" }}
+                                onClick={() => setDismissedNoticeIds([...dismissedNoticeIds, visibleMatchedNotice.id])}
+                              >
+                                Not my issue ✕
                               </button>
                             </div>
                           </div>
@@ -1542,6 +1573,29 @@ function App() {
                         <div className="answer-query-recap">
                           <strong>Your Query:</strong> {subject}
                         </div>
+
+                        {/* Campus notice the AI judged directly relevant to this query */}
+                        {aiResult?.notice && (
+                          <div className="notice-match-interceptor-banner" style={{ marginBottom: "14px" }}>
+                            <div className="nmi-icon">📢</div>
+                            <div className="nmi-content">
+                              <div className="nmi-heading">
+                                <strong>Active Campus Notice:</strong> {aiResult.notice.title}
+                              </div>
+                              <div className="nmi-desc">{aiResult.notice.summary}</div>
+                              {aiResult.notice.expires_at && (
+                                <div className="nmi-desc" style={{ fontSize: "12px", opacity: 0.8 }}>
+                                  Valid until {new Date(aiResult.notice.expires_at).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" })}
+                                </div>
+                              )}
+                              <div className="nmi-actions">
+                                <button type="button" className="btn-nmi-view" onClick={() => setActiveTab("noticeboard")}>
+                                  Open Notice Board →
+                                </button>
+                              </div>
+                            </div>
+                          </div>
+                        )}
 
                         {/* Differentiated Confidence Guidance */}
                         {aiResult?.confidence === "high" && (

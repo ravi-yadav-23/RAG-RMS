@@ -16,6 +16,7 @@ from api.session import session_store
 from api.limiter import limiter
 from api.analytics import log_query_event
 from rag.llm import ask
+from api.notices import get_live_notices
 
 logger = logging.getLogger(__name__)
 
@@ -49,6 +50,8 @@ async def chat(request: Request, body: ChatRequest):
         ask,
         message_clean,
         history,
+        None,
+        get_live_notices(),
     )
 
     # Store this turn in session memory
@@ -99,7 +102,7 @@ async def chat_stream(request: Request, body: ChatRequest):
 
     async def event_generator():
         # Execute RAG in thread
-        result = await asyncio.to_thread(ask, message_clean, history)
+        result = await asyncio.to_thread(ask, message_clean, history, None, get_live_notices())
 
         # Store in session
         session_store.add_turn(

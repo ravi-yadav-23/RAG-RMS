@@ -39,6 +39,8 @@ class _SearchTracker:
         self.chunks_used: list[dict] = []
         self.last_confidence: str = "low"
         self.queries_run: list[str] = []
+        self.notice_block: str = ""      # matched live campus notices for this turn
+        self.notices_sent: bool = False  # notices are attached to the first search result only
 
     def reset(self):
         self.chunks_used.clear()
@@ -102,9 +104,18 @@ def search_university_documents(query: str) -> str:
             logger.info("[CRAG] Attempting corrective search with simplified query: '%s'", simplified)
             raw_chunks = retrieve(simplified, top_k=config.TOP_K_RETRIEVAL)
 
+    # Live campus notices matched to the student's message (computed once in ask()).
+    notice_prefix = ""
+    if tracker.notice_block and not tracker.notices_sent:
+        tracker.notices_sent = True
+        notice_prefix = (
+            "ACTIVE CAMPUS NOTICES (current official announcements; use only if one directly "
+            "addresses the student's issue):\n\n" + tracker.notice_block + "\n\n=====\n\n"
+        )
+
     if not raw_chunks:
         tracker.last_confidence = "low"
-        return "No relevant university documents found for this specific search query."
+        return notice_prefix + "No relevant university documents found for this specific search query."
 
     # Step 2: Cross-Encoder Reranking with Step-Back alignment
     step_back = generate_step_back_query(query_clean)
@@ -123,7 +134,7 @@ def search_university_documents(query: str) -> str:
         header = f"[Document {i}: {chunk['doc_name']}{year_tag} | Category: {chunk.get('category', 'general')}]"
         formatted_parts.append(f"{header}\n{chunk['text']}")
 
-    return "\n\n---\n\n".join(formatted_parts)
+    return notice_prefix + "\n\n---\n\n".join(formatted_parts)
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -173,6 +184,7 @@ def ask(
     query: str,
     history: list[dict] = None,
     category_hint: Optional[str] = None,
+    notices: Optional[list[dict]] = None,
 ) -> dict:
     """
     Agentic RAG pipeline: Gemini autonomously decides whether and what to search
@@ -182,6 +194,8 @@ def ask(
         query:         Student's raw question (e.g. 'can i get these things without winning').
         history:       List of past {role, content} dicts (multi-turn memory).
         category_hint: Optional category hint.
+        notices:       Live campus notices (active + unexpired). Those matching the
+                       student's message are attached to the first search result.
 
     Returns:
         {
@@ -211,6 +225,13 @@ def ask(
 
     # Initialize request-scoped tracking state
     tracker = _SearchTracker()
+    if notices:
+        from rag.notice_matcher import match_notices, format_notices_for_prompt, AI_MIN_SCORE
+        # Include the previous user turn so follow-ups ("what's the deadline for that?") still match.
+        prev_user = next((m.get("content", "") for m in reversed(history) if m.get("role") == "user"), "")
+        matched = match_notices(f"{prev_user} {query}", notices, min_score=AI_MIN_SCORE, limit=2)
+        if matched:
+            tracker.notice_block = format_notices_for_prompt(matched)
     token = _current_tracker.set(tracker)
 
     model = _get_gemini()
