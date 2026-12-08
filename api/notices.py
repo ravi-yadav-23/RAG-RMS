@@ -18,7 +18,17 @@ logger = logging.getLogger(__name__)
 _PROJECT_ROOT = Path(__file__).resolve().parents[1]
 _LOGS_DIR = _PROJECT_ROOT / "logs"
 _NOTICES_FILE = _LOGS_DIR / "notices.json"
+_EVENTS_FILE = _LOGS_DIR / "notice_events.jsonl"
 _LOCK = threading.Lock()
+_EVENTS_LOCK = threading.Lock()
+
+# Anonymous engagement events sent by the student page (no student identity stored):
+#   shown        — the notice was displayed to a student (typing banner, AI answer, department list)
+#   resolved     — the student clicked "This solves my issue": an RMS ticket prevented
+#   dismissed    — the student clicked "Not my issue"
+#   filed_anyway — the student prepared an RMS request while this notice was displayed
+NOTICE_EVENTS = ("shown", "resolved", "dismissed", "filed_anyway")
+NOTICE_EVENT_SOURCES = ("banner", "answer", "department")
 
 # LPU is in India: date-only or timezone-less expiry values are read as IST.
 _IST = timezone(timedelta(hours=5, minutes=30))
@@ -571,3 +581,57 @@ def get_notices_stats() -> dict:
         "categories": categories,
     }
 
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Engagement events ("tickets prevented")
+# ─────────────────────────────────────────────────────────────────────────────
+
+def record_notice_event(notice_id: str, event: str, source: str = "banner") -> bool:
+    """Append one anonymous engagement event. Returns False for unknown notices/events."""
+    if event not in NOTICE_EVENTS or source not in NOTICE_EVENT_SOURCES:
+        return False
+    if not get_notice(notice_id):
+        return False
+    entry = {
+        "timestamp": datetime.now(timezone.utc).isoformat(),
+        "notice_id": notice_id,
+        "event": event,
+        "source": source,
+    }
+    try:
+        with _EVENTS_LOCK:
+            _LOGS_DIR.mkdir(parents=True, exist_ok=True)
+            with open(_EVENTS_FILE, "a", encoding="utf-8") as f:
+                f.write(json.dumps(entry) + "\n")
+        return True
+    except Exception as exc:
+        logger.warning("[NOTICES] Could not record notice event: %s", exc)
+        return False
+
+
+def get_notice_engagement() -> dict:
+    """
+    Per-notice event counts: {notice_id: {"shown": n, "resolved": n, "dismissed": n,
+    "filed_anyway": n}} plus "_totals" across all notices.
+    """
+    counts: dict[str, dict[str, int]] = {}
+    totals = {e: 0 for e in NOTICE_EVENTS}
+    if _EVENTS_FILE.exists():
+        try:
+            with _EVENTS_LOCK, open(_EVENTS_FILE, "r", encoding="utf-8") as f:
+                lines = f.readlines()
+        except Exception as exc:
+            logger.warning("[NOTICES] Could not read notice events: %s", exc)
+            lines = []
+        for line in lines:
+            try:
+                e = json.loads(line)
+            except json.JSONDecodeError:
+                continue
+            ev, nid = e.get("event"), e.get("notice_id")
+            if ev not in totals or not nid:
+                continue
+            counts.setdefault(nid, {k: 0 for k in NOTICE_EVENTS})[ev] += 1
+            totals[ev] += 1
+    counts["_totals"] = totals
+    return counts

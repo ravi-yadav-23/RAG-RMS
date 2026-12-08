@@ -184,15 +184,5 @@ async def stats(
     )
 
 
-@router.get("/admin/analytics")
-async def get_analytics(
-    limit: int = 1000,
-    _: None = Depends(require_admin_key),  # ← admin only
-):
-    """
-    Return query analytics, knowledge gaps, escalation rates, and most-cited docs.
-    **Requires** `X-Admin-Key` header.
-    """
-    from api.analytics import get_analytics_summary
-    return get_analytics_summary(limit=limit)
+# GET /api/admin/analytics lives in api/routes/admin.py (full dashboard payload).
 

@@ -41,6 +41,7 @@ class _SearchTracker:
         self.queries_run: list[str] = []
         self.notice_block: str = ""      # matched live campus notices for this turn
         self.notices_sent: bool = False  # notices are attached to the first search result only
+        self.notice_titles: list[str] = []  # titles of the notices in notice_block
 
     def reset(self):
         self.chunks_used.clear()
@@ -129,9 +130,9 @@ def search_university_documents(query: str) -> str:
 
     # Step 4: Format chunks for Gemini
     formatted_parts = []
-    for i, chunk in enumerate(ranked_chunks, 1):
+    for chunk in ranked_chunks:
         year_tag = f" ({chunk['academic_year']})" if chunk.get("academic_year") else ""
-        header = f"[Document {i}: {chunk['doc_name']}{year_tag} | Category: {chunk.get('category', 'general')}]"
+        header = f"[Document: {_doc_display_name(chunk)}{year_tag} | Category: {chunk.get('category', 'general')}]"
         formatted_parts.append(f"{header}\n{chunk['text']}")
 
     return notice_prefix + "\n\n---\n\n".join(formatted_parts)
@@ -140,35 +141,38 @@ def search_university_documents(query: str) -> str:
 # ─────────────────────────────────────────────────────────────────────────────
 # Gemini model (lazy-loaded with search tool)
 # ─────────────────────────────────────────────────────────────────────────────
-_gemini_model = None
-
-
-def _get_gemini():
-    global _gemini_model
-    if _gemini_model is None:
-        import google.generativeai as genai
-        genai.configure(api_key=config.GEMINI_API_KEY)
-        _gemini_model = genai.GenerativeModel(
-            model_name=config.GEMINI_MODEL,
-            tools=[search_university_documents],
-            system_instruction=SYSTEM_PROMPT,
-            generation_config={
-                "temperature":       0.1,   # factual, reproducible
-                "max_output_tokens": 1024,
-                "top_p":             0.8,
-            },
-        )
-        logger.info("[LLM] Gemini Agentic Tool Model loaded: %s", config.GEMINI_MODEL)
-    return _gemini_model
+def _build_gemini(client=None):
+    """
+    A Gemini chat model bound to one API key's client. Built per request (cheap, no
+    network): a shared model object would let concurrent requests overwrite each
+    other's key. Keys are chosen by rag.gemini_keys.
+    """
+    import google.generativeai as genai
+    model = genai.GenerativeModel(
+        model_name=config.GEMINI_MODEL,
+        tools=[search_university_documents],
+        system_instruction=SYSTEM_PROMPT,
+        generation_config={
+            "temperature":       0.1,   # factual, reproducible
+            "max_output_tokens": 1024,
+            "top_p":             0.8,
+        },
+    )
+    if client is not None:
+        model._client = client
+    return model
 
 
 def verify_gemini_connection() -> bool:
-    """Startup verification to confirm Gemini API key and model availability."""
+    """Startup verification to confirm a Gemini API key and the model are usable."""
+    from rag.gemini_keys import call_with_key_rotation, key_count
     try:
-        model = _get_gemini()
-        # Light verification
-        res = model.count_tokens("University Student Support System Test")
-        logger.info("[LLM] Gemini API verified successfully. Token count test passed: %s tokens", res.total_tokens)
+        res = call_with_key_rotation(
+            lambda client: _build_gemini(client).count_tokens("University Student Support System Test"),
+            "startup check",
+        )
+        logger.info("[LLM] Gemini API verified (%d key(s) in rotation). Token count test: %s tokens",
+                    key_count(), res.total_tokens)
         return True
     except Exception as exc:
         logger.error("[LLM] Failed to verify Gemini model connectivity: %s", exc)
@@ -232,9 +236,8 @@ def ask(
         matched = match_notices(f"{prev_user} {query}", notices, min_score=AI_MIN_SCORE, limit=2)
         if matched:
             tracker.notice_block = format_notices_for_prompt(matched)
+            tracker.notice_titles = [n.get("title", "") for n in matched if n.get("title")]
     token = _current_tracker.set(tracker)
-
-    model = _get_gemini()
 
 
     # Build Gemini chat history from conversation memory
@@ -248,13 +251,23 @@ def ask(
                 "parts": [{"text": content}],
             })
 
-    try:
-        chat = model.start_chat(
-            history=gemini_history,
+    from rag.gemini_keys import call_with_key_rotation
+
+    def _run_turn(client):
+        # A previous attempt may have searched before hitting a rate limit:
+        # start this attempt from a clean slate (notices are offered again).
+        tracker.chunks_used.clear()
+        tracker.queries_run.clear()
+        tracker.last_confidence = "low"
+        tracker.notices_sent = False
+        chat = _build_gemini(client).start_chat(
+            history=[dict(m) for m in gemini_history],
             enable_automatic_function_calling=True,
         )
+        return chat.send_message(query.strip())
 
-        response = chat.send_message(query.strip())
+    try:
+        response = call_with_key_rotation(_run_turn, "chat")
         answer_text = response.text.strip()
 
     except Exception as exc:
@@ -269,30 +282,9 @@ def ask(
             "chunks_used":   0,
         }
 
-    # Determine confidence and escalation
-    if tracker.queries_run:
-        # Tool was called: use confidence from retrieved chunks
-        confidence = tracker.last_confidence
-    else:
-        # No search tool needed (e.g. greeting or conversational clarification)
-        confidence = "high"
-
-    # Extract citations from answer or retrieved chunks
-    sources = _extract_sources(answer_text)
-    if not sources and tracker.chunks_used:
-        # Fallback: extract unique doc names from chunks actually retrieved
-        seen_docs = set()
-        for c in tracker.chunks_used:
-            doc_name = c.get("doc_name")
-            if doc_name and doc_name not in seen_docs:
-                seen_docs.add(doc_name)
-                sources.append(doc_name)
-
+    answer_text, sources, confidence = _label_answer(answer_text, tracker)
     is_medium = confidence == "medium"
-    is_low = confidence == "low" or "couldn't find reliable information" in answer_text.lower()
-
-    if is_low:
-        confidence = "low"
+    is_low = confidence == "low"
 
     retrieved_snippets = []
     for c in tracker.chunks_used[:3]:
@@ -320,30 +312,139 @@ def ask(
 # Private helpers
 # ─────────────────────────────────────────────────────────────────────────────
 
+# Answers that say the documents don't cover the question.
+_NOT_FOUND = re.compile(
+    r"couldn'?t find reliable information"
+    r"|(?:could not|couldn'?t|can ?not|cannot|unable to) (?:find|locate)\b"
+    r"|(?:documents?|policies|guidelines|records?) (?:available to me |i have |provided )?"
+    r"(?:do(?:es)? not|don'?t|doesn'?t) (?:contain|cover|mention|include|specify|provide|address|have)"
+    r"|no (?:specific |relevant |official )?(?:information|details|guidelines?|polic(?:y|ies)|provisions?) "
+    r"(?:(?:is|are|was|were) )?(?:available|found|mentioned)"
+    r"|not (?:mentioned|covered|available|specified) in the (?:available |official |retrieved )?(?:university )?documents",
+    re.IGNORECASE,
+)
+_SOURCES_BLOCK = re.compile(r"\n*[ \t]*\*{0,2}[ \t]*sources?[ \t]*\*{0,2}[ \t]*:.*\Z", re.IGNORECASE | re.DOTALL)
+_CONF_RANK = {"low": 0, "medium": 1, "high": 2}
+
+
+def _norm_name(text: str) -> str:
+    return re.sub(r"[^a-z0-9]+", "", (text or "").lower())
+
+
+def _word_seq(text: str) -> str:
+    """' word word ' — lowercase words padded with spaces, for whole-word containment."""
+    return " " + " ".join(re.findall(r"[a-z0-9]+", (text or "").lower())) + " "
+
+
+def _doc_display_name(chunk: dict) -> str:
+    """Cite-able document name: the real file name without extension."""
+    file_name = chunk.get("file_name") or ""
+    stem = Path(file_name).stem if file_name else (chunk.get("doc_name") or "University document")
+    return re.sub(r"\s+", " ", stem.replace("_", " ")).strip()
+
+
+def _match_citation(line: str, doc_chunks: dict[str, list[dict]], notice_titles: list[str]) -> Optional[str]:
+    """
+    Map one cited line to a document actually retrieved this turn (or a notice actually
+    shown). Returns the canonical name, or None for an invented/unknown citation.
+    """
+    n_line = _norm_name(line)
+    if not n_line:
+        return None
+    if "campusnotice" in n_line or "notice" in line.lower():
+        for title in notice_titles:
+            n_title = _norm_name(title)
+            if n_title and (n_title in n_line or n_line.replace("campusnotice", "") in n_title):
+                return f"Campus Notice: {title}"
+    # Whole-word match, so a 2-letter name like "CT" can't match inside "Conduct".
+    w_line = _word_seq(line)
+    best = None
+    for name, chunks in doc_chunks.items():
+        keys = {_word_seq(name), _word_seq(chunks[0].get("doc_name", ""))}
+        if any(k.strip() and k in w_line for k in keys):
+            if best is None or len(_norm_name(name)) > len(_norm_name(best)):
+                best = name                      # prefer the most specific match
+    return best
+
+
+def _label_answer(answer_text: str, tracker: "_SearchTracker") -> tuple[str, list[str], str]:
+    """
+    Decide sources and confidence from what the answer actually cites.
+
+    - Only citations of documents retrieved in THIS turn (or notices shown in this
+      turn) are kept; the Sources block is rewritten with the canonical names.
+    - Confidence comes from the best reranker score among the cited documents' chunks.
+      A cited campus notice is an official, current source → high.
+    - "Not found" answers, uncited answers after a search, and citations made without
+      any search are low, with no sources.
+    - No search and no citation → conversational turn (greeting, clarification) → high.
+    """
+    cited_lines = _extract_sources(answer_text)
+    body = _SOURCES_BLOCK.sub("", answer_text).rstrip() if cited_lines else answer_text.strip()
+
+    if not tracker.queries_run:
+        if cited_lines or _NOT_FOUND.search(body):
+            return body, [], "low"           # cited without searching = not grounded
+        return body, [], "high"              # chit-chat / clarification
+
+    doc_chunks: dict[str, list[dict]] = {}
+    for c in tracker.chunks_used:
+        doc_chunks.setdefault(_doc_display_name(c), []).append(c)
+
+    sources: list[str] = []
+    for line in cited_lines:
+        match = _match_citation(line, doc_chunks, tracker.notice_titles)
+        if match and match not in sources:
+            sources.append(match)
+        elif not match:
+            logger.warning("[LLM] Dropped citation not retrieved this turn: %r", line[:80])
+
+    if not sources:
+        return body, [], "low"
+
+    if any(src.startswith("Campus Notice:") for src in sources):
+        confidence = "high"
+    else:
+        cited_chunks = sorted(
+            (c for src in sources for c in doc_chunks.get(src, [])),
+            key=lambda c: c.get("rerank_score_norm", 0.0),
+            reverse=True,
+        )
+        confidence = assess_confidence(cited_chunks)
+
+    # Answer cites documents but says part of the question isn't covered → not "high".
+    if _NOT_FOUND.search(body) and confidence == "high":
+        confidence = "medium"
+
+    body += "\n\n**Sources:**\n" + "\n".join(f"• {src}" for src in sources)
+    return body, sources, confidence
+
+
 def _extract_sources(answer_text: str) -> list[str]:
     """
-    Extract citation lines from the **Sources:** block at the end of the answer.
+    Extract citation lines from the trailing Sources block. Handles
+    "**Sources:**" + bullet lines (the prompted format), "Sources:" + lines,
+    and the inline form "**Sources:** A; B".
     """
-    header_match = re.search(
-        r"\*{0,2}sources\*{0,2}\s*:?\s*\n",
-        answer_text,
-        re.IGNORECASE,
-    )
-    if not header_match:
+    matches = list(re.finditer(r"(?im)^[ 	]*\*{0,2}[ 	]*sources?[ 	]*\*{0,2}[ 	]*:[ 	]*\*{0,2}(.*)$", answer_text))
+    if not matches:
         return []
-
-    after_header = answer_text[header_match.end():].strip()
-    sources = []
-    for line in after_header.splitlines():
-        source = re.sub(r"^[\s•\-\*\u2022\u2023\u25e6\d\.\)]+", "", line).strip()
+    header = matches[-1]
+    lines = []
+    inline = header.group(1).strip().strip("*").strip()
+    if inline:
+        lines.extend(p.strip() for p in re.split(r"\s*;\s*", inline) if p.strip())
+    for line in answer_text[header.end():].splitlines():
+        source = re.sub(r"^[\s•\-\*•‣◦\d\.\)]+", "", line).strip().strip("*").strip()
         if not source:
-            break
+            if lines:
+                break
+            continue
         lower = source.lower()
         if any(marker in lower for marker in (
             "is there anything", "hope this helps", "feel free", "let me know",
             "please note", "for more", "if you have",
         )):
             break
-        sources.append(source)
-
-    return sources
+        lines.append(source)
+    return lines

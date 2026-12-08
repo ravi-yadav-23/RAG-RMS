@@ -1,0 +1,695 @@
+{
+  "_about": "RMS preflight category-routing regression set: 38 student issues (30 English, 8 Hinglish) with the correct RMS path from data.json. Lists allow more than one acceptable answer. Labels by a single annotator. Run: python -m evaluation.preflight_eval  (uses Gemini: ~30 requests).",
+  "cases": [
+    {
+      "id": 1,
+      "lang": "en",
+      "subject": "Wi-Fi not working in Block 34",
+      "description": "LPU-Student Wi-Fi keeps disconnecting in Block 34 classrooms since yesterday, I could not submit my online quiz.",
+      "expected": {
+        "master": [
+          "IT-Network/Internet/Wi-fi/UMS"
+        ],
+        "category": [
+          "IT-Network/Internet/Wi-fi/UMS"
+        ],
+        "sub": [
+          "Wi-Fi Signals/Connectivity/Any Other"
+        ]
+      }
+    },
+    {
+      "id": 2,
+      "lang": "hinglish",
+      "subject": "UMS password reset nahi ho raha",
+      "description": "Forgot password pe OTP nahi aa raha, UMS login nahi ho raha 2 din se. Kya karna chahiye?",
+      "expected": {
+        "master": [
+          "IT-Network/Internet/Wi-fi/UMS"
+        ],
+        "category": [
+          "IT-Network/Internet/Wi-fi/UMS"
+        ],
+        "sub": [
+          "UMS Password"
+        ]
+      }
+    },
+    {
+      "id": 3,
+      "lang": "en",
+      "subject": "Mobile phone stolen in Block 34",
+      "description": "My phone was stolen from the classroom in Block 34 during lunch break today. I want to report the theft.",
+      "expected": {
+        "master": [
+          "Security and Safety"
+        ],
+        "category": [
+          "Sector- 2 (Building 13 to 16 And 25 to 39)"
+        ],
+        "sub": [
+          "Theft"
+        ]
+      }
+    },
+    {
+      "id": 4,
+      "lang": "en",
+      "subject": "ETE result not showing on UMS",
+      "description": "My CSE310 end term result is not visible on UMS while my classmates can see theirs. Please check.",
+      "expected": {
+        "master": [
+          "Examination"
+        ],
+        "category": [
+          "Results/Seating Plan/UMC/Reappear/Improvement Registration"
+        ],
+        "sub": [
+          "Results - Theory/ETP Exams"
+        ]
+      }
+    },
+    {
+      "id": 5,
+      "lang": "hinglish",
+      "subject": "Re-evaluation apply karni hai",
+      "description": "Mujhe INT306 ki re-evaluation apply karni hai, ETE mein marks bahut kam aaye hain. Process kya hai?",
+      "expected": {
+        "master": [
+          "Examination"
+        ],
+        "category": [
+          "Results/Seating Plan/UMC/Reappear/Improvement Registration"
+        ],
+        "sub": [
+          "Reappear Registration / Re-evaluation / Scrutiny"
+        ]
+      }
+    },
+    {
+      "id": 6,
+      "lang": "en",
+      "subject": "ETE clashing with NPTEL exam",
+      "description": "My MTH401 end term exam is on the same date and time as my registered NPTEL certification exam. What should I do?",
+      "expected": {
+        "master": [
+          "Examination"
+        ],
+        "category": [
+          "Results/Seating Plan/UMC/Reappear/Improvement Registration"
+        ],
+        "sub": [
+          "Seating Plan - Theory/ETP Exams"
+        ]
+      }
+    },
+    {
+      "id": 7,
+      "lang": "en",
+      "subject": "ETE rescheduling due to placement interview",
+      "description": "I have a final round interview with Amazon on the day of my ETP exam. Can my exam be rescheduled?",
+      "expected": {
+        "master": [
+          "Placements (Career Services)"
+        ],
+        "category": [
+          "Proration / Rescheduling of exams"
+        ],
+        "sub": [
+          "Rescheduling of ETE/ETP"
+        ]
+      }
+    },
+    {
+      "id": 8,
+      "lang": "en",
+      "subject": "Hostel fee paid but still showing pending",
+      "description": "I paid my hostel fee by bank transfer 5 days ago but UMS still shows it as pending and I got a late fine warning.",
+      "expected": {
+        "master": [
+          "Fee and Accounts"
+        ],
+        "category": [
+          "Residential Fee"
+        ],
+        "sub": [
+          "Residential Fee not updated"
+        ]
+      }
+    },
+    {
+      "id": 9,
+      "lang": "en",
+      "subject": "Security refund after programme completion",
+      "description": "I completed my BTech in 2025 but my refundable security amount has not been credited to my account yet.",
+      "expected": {
+        "master": [
+          "Fee and Accounts"
+        ],
+        "category": [
+          "Academic Fee"
+        ],
+        "sub": [
+          "Refund (for programme complete)"
+        ]
+      }
+    },
+    {
+      "id": 10,
+      "lang": "en",
+      "subject": "Need demand letter for education loan",
+      "description": "My bank needs a fee demand letter for the next semester to release my education loan installment.",
+      "expected": {
+        "master": [
+          "Fee and Accounts"
+        ],
+        "category": [
+          "Academic Fee"
+        ],
+        "sub": [
+          "Demand Letter (for Loan) / Tuition Fee Certificates (for Tax Rebate)"
+        ]
+      }
+    },
+    {
+      "id": 11,
+      "lang": "hinglish",
+      "subject": "Mess ka khana kharab hai BH-3",
+      "description": "Boys Hostel-03 mein mess ka khana bahut kharab hai, roz same dal aur roti kachi hoti hai. Koi action lo please.",
+      "expected": {
+        "master": [
+          "Residential Services"
+        ],
+        "category": [
+          "Boys Hostel-03"
+        ],
+        "sub": [
+          "Mess"
+        ]
+      }
+    },
+    {
+      "id": 12,
+      "lang": "en",
+      "subject": "Room not cleaned in Girls Hostel-02",
+      "description": "Our room in Girls Hostel-02 has not been cleaned for a week and the washroom is very dirty.",
+      "expected": {
+        "master": [
+          "Residential Services"
+        ],
+        "category": [
+          "Girls Hostel-02"
+        ],
+        "sub": [
+          "Cleanliness/Housekeeping"
+        ]
+      }
+    },
+    {
+      "id": 13,
+      "lang": "en",
+      "subject": "Want to transfer hostel from BH-1 to BH-5",
+      "description": "I want to shift from Boys Hostel-01 to BH-5 because my course classes are near there. How can I transfer?",
+      "expected": {
+        "master": [
+          "Residential Services"
+        ],
+        "category": [
+          "Residential Services (Hostel Allotment/Transfer)"
+        ],
+        "sub": [
+          "Hostel Transfer"
+        ]
+      }
+    },
+    {
+      "id": 14,
+      "lang": "en",
+      "subject": "Library fine wrongly charged",
+      "description": "The Central Library charged me a fine of Rs 200 for a book that I returned on time. Please remove the fine.",
+      "expected": {
+        "master": [
+          "Library"
+        ],
+        "category": [
+          "Central Library(Block 37)"
+        ],
+        "sub": [
+          "Library Fines/Issue & Returns/NO-Dues Clearance"
+        ]
+      }
+    },
+    {
+      "id": 15,
+      "lang": "hinglish",
+      "subject": "Jalandhar bus timing issue",
+      "description": "Jalandhar route ki bus meri last class khatam hone se pehle hi nikal jaati hai, timing change ho sakti hai kya?",
+      "expected": {
+        "master": [
+          "Student Services"
+        ],
+        "category": [
+          "Transport Services"
+        ],
+        "sub": [
+          "Schedule / Timing"
+        ]
+      }
+    },
+    {
+      "id": 16,
+      "lang": "en",
+      "subject": "Lost my student ID card",
+      "description": "I lost my LPU student ID card and cannot enter through the turnstile. How do I get a duplicate?",
+      "expected": {
+        "master": [
+          "Admissions"
+        ],
+        "category": [
+          "Admissions"
+        ],
+        "sub": [
+          "ID Card",
+          "Turnstile"
+        ]
+      }
+    },
+    {
+      "id": 17,
+      "lang": "en",
+      "subject": "Name misspelled in provisional degree",
+      "description": "My name is spelled wrong in my provisional degree certificate and transcript. It should be Arjun, not Arjoon.",
+      "expected": {
+        "master": [
+          "Records and Certificates"
+        ],
+        "category": [
+          "Records and Certificates"
+        ],
+        "sub": [
+          "Change in Name / Address / Contact No.",
+          "Certificates(S) / Degree / Academic Transcript"
+        ]
+      }
+    },
+    {
+      "id": 18,
+      "lang": "en",
+      "subject": "Need LOR for MS applications",
+      "description": "I need a letter of recommendation from my HOD for my MS applications abroad. How do I request it?",
+      "expected": {
+        "master": [
+          "Records and Certificates"
+        ],
+        "category": [
+          "Records and Certificates"
+        ],
+        "sub": [
+          "Letter of Recommendation (LOR)"
+        ]
+      }
+    },
+    {
+      "id": 19,
+      "lang": "en",
+      "subject": "Placement drive duty leave not marked",
+      "description": "I attended the Infosys placement drive on 12 November during class hours but my duty leave is not updated.",
+      "expected": {
+        "master": [
+          "Placements (Career Services)"
+        ],
+        "category": [
+          "Placement Drive Duty leaves"
+        ],
+        "sub": [
+          "Placement Drive Duty Leaves"
+        ]
+      }
+    },
+    {
+      "id": 20,
+      "lang": "en",
+      "subject": "OJT joining date before term ends",
+      "description": "I got an OJT offer letter and the joining date is before my end term exams. What is the procedure to join?",
+      "expected": {
+        "master": [
+          "Placements (Career Services)"
+        ],
+        "category": [
+          "OJT / Internship Request"
+        ],
+        "sub": [
+          "School of AI and Emerging Technologies"
+        ]
+      }
+    },
+    {
+      "id": 21,
+      "lang": "en",
+      "subject": "Want to reject TCS offer",
+      "description": "I got placed in TCS but I want to reject the offer so that I can sit for other product companies.",
+      "expected": {
+        "master": [
+          "Placements (Career Services)"
+        ],
+        "category": [
+          "Offer Rejection Request"
+        ],
+        "sub": [
+          "School of AI and Emerging Technologies"
+        ]
+      }
+    },
+    {
+      "id": 22,
+      "lang": "en",
+      "subject": "Debarred from placements, want reinstatement",
+      "description": "I was debarred from placement services for missing two drives. I want to pay the fine and get reinstated.",
+      "expected": {
+        "master": [
+          "Placements (Career Services)"
+        ],
+        "category": [
+          "Reinstatement Fee / Fine"
+        ],
+        "sub": [
+          "School of AI and Emerging Technologies"
+        ]
+      }
+    },
+    {
+      "id": 23,
+      "lang": "en",
+      "subject": "Exit from placements for higher studies",
+      "description": "I am preparing for GATE and want to opt out of placement services completely this year.",
+      "expected": {
+        "master": [
+          "Placements (Career Services)"
+        ],
+        "category": [
+          "Exit from Placement Services"
+        ],
+        "sub": [
+          "School of AI and Emerging Technologies"
+        ]
+      }
+    },
+    {
+      "id": 24,
+      "lang": "hinglish",
+      "subject": "NPTEL course register kaise kare",
+      "description": "NPTEL MOOC course credit ke liye register kaise karna hai? UMS par option nahi mil raha.",
+      "expected": {
+        "master": [
+          "Academics"
+        ],
+        "category": [
+          "EDU Revolution (MOOCs / Value Added Course / Lab)"
+        ],
+        "sub": [
+          "MOOCs / Hackthon"
+        ]
+      }
+    },
+    {
+      "id": 25,
+      "lang": "hinglish",
+      "subject": "Backlog registration option nahi dikh raha",
+      "description": "Mera ek backlog hai CSE205 mein, UMS par backlog course registration ka option nahi dikh raha.",
+      "expected": {
+        "master": [
+          "Academics"
+        ],
+        "category": [
+          "Academics Concerns"
+        ],
+        "sub": [
+          "Backlog / Summer Term Registration"
+        ]
+      }
+    },
+    {
+      "id": 26,
+      "lang": "hinglish",
+      "subject": "Attendance short hai dengue ki wajah se",
+      "description": "Meri attendance 68% hai kyunki mujhe dengue tha, medical certificate hai mere paas. Kya relaxation milegi?",
+      "expected": {
+        "master": [
+          "Academics"
+        ],
+        "category": [
+          "Academics Concerns"
+        ],
+        "sub": [
+          "Student Attendance"
+        ]
+      }
+    },
+    {
+      "id": 27,
+      "lang": "en",
+      "subject": "Won Smart India Hackathon, want grade upgradation",
+      "description": "Our team won 1st prize in the Smart India Hackathon finals. Can I get grade upgradation in a course?",
+      "expected": {
+        "master": [
+          "Academics",
+          "PEP (Centre for Professional Enhancement)"
+        ],
+        "category": [
+          "EDU Revolution (MOOCs / Value Added Course / Lab)",
+          "Academic Benefit"
+        ],
+        "sub": [
+          "EDU Revolution",
+          "MOOCs / Hackthon",
+          "Competitive Exam"
+        ]
+      }
+    },
+    {
+      "id": 28,
+      "lang": "en",
+      "subject": "Sports duty leave not updated",
+      "description": "I played the inter-university basketball tournament last week and my sports duty leave is still not updated.",
+      "expected": {
+        "master": [
+          "Student Welfare (DSW)"
+        ],
+        "category": [
+          "Department of Sports"
+        ],
+        "sub": [
+          "Duty Leave facility"
+        ]
+      }
+    },
+    {
+      "id": 29,
+      "lang": "en",
+      "subject": "DL not updated for SDMA event",
+      "description": "I volunteered at the SDMA event on 5 November during class hours and my duty leave is still not updated on UMS.",
+      "expected": {
+        "master": [
+          "Student Welfare (DSW)",
+          "PEP (Centre for Professional Enhancement)"
+        ],
+        "category": [
+          "Student Entertainment And Event Management Cell",
+          "Event/ Workshop/ Activities/ Mock Drives"
+        ],
+        "sub": [
+          "Event Duty Leave & Certificates",
+          "Duty Leaves"
+        ]
+      }
+    },
+    {
+      "id": 30,
+      "lang": "en",
+      "subject": "Feeling stressed, want to talk to a counsellor",
+      "description": "I am feeling very anxious and stressed because of exams and family issues. I want to book a counselling session.",
+      "expected": {
+        "master": [
+          "Student Relationship (DSR)"
+        ],
+        "category": [
+          "Counselling and Happiness"
+        ],
+        "sub": [
+          "Counselling and Happiness",
+          "Positive Counseling Cell"
+        ]
+      }
+    },
+    {
+      "id": 31,
+      "lang": "en",
+      "subject": "Neocolab password not working",
+      "description": "dear sir/mam I have already raised rms regarding my neo colab I'd pass is not working. I got reply my password has been done as reset. but It is still not working. kindly resolve the issue as soon as possible.",
+      "expected": {
+        "master": [
+          "PEP (Centre for Professional Enhancement)"
+        ],
+        "category": [
+          "Practice Platform"
+        ],
+        "sub": [
+          "Login Credential Issue"
+        ]
+      }
+    },
+    {
+      "id": 32,
+      "lang": "en",
+      "subject": "Test issue on Mercer Mettl",
+      "description": "I was having the mandatory test on Mercer Mettl on Saturday. After 6 MCQs, within 5 minutes the test got submitted automatically. The technical team says I submitted it manually but I did not, and the test was not rescheduled.",
+      "expected": {
+        "master": [
+          "PEP (Centre for Professional Enhancement)"
+        ],
+        "category": [
+          "Assessment Test"
+        ],
+        "sub": [
+          "Test interface issue"
+        ]
+      }
+    },
+    {
+      "id": 33,
+      "lang": "hinglish",
+      "subject": "neocolab login nahi ho raha",
+      "description": "neo colab pe login nahi ho raha, password reset kiya phir bhi error aa raha hai",
+      "expected": {
+        "master": [
+          "PEP (Centre for Professional Enhancement)"
+        ],
+        "category": [
+          "Practice Platform"
+        ],
+        "sub": [
+          "Login Credential Issue"
+        ]
+      }
+    },
+    {
+      "id": 34,
+      "lang": "en",
+      "subject": "FRRO registration and visa extension",
+      "description": "I am an international student. My student visa expires next month and I need help with the FRRO registration and visa extension documents from the university.",
+      "expected": {
+        "master": [
+          "International Affairs"
+        ],
+        "category": [
+          "Visa / FRRO"
+        ],
+        "sub": [
+          ""
+        ]
+      }
+    },
+    {
+      "id": 35,
+      "lang": "en",
+      "subject": "Tuition fee paid but not updated",
+      "description": "I paid my semester tuition fee through the payment gateway 5 days ago but UMS still shows the academic fee as pending.",
+      "expected": {
+        "master": [
+          "Fee and Accounts"
+        ],
+        "category": [
+          "Academic Fee"
+        ],
+        "sub": [
+          "Academic Fee not updated"
+        ]
+      }
+    },
+    {
+      "id": 36,
+      "lang": "en",
+      "subject": "AI Literacy Course not visible",
+      "description": "The mandatory AI Literacy Course is not showing in my courses list and I cannot access its content.",
+      "expected": {
+        "master": [
+          "Academics"
+        ],
+        "category": [
+          "Academics Concerns"
+        ],
+        "sub": [
+          "AI Literacy Course"
+        ]
+      }
+    },
+    {
+      "id": 37,
+      "lang": "en",
+      "subject": "SPR101 summer placement readiness class issue",
+      "description": "I am a School of Computer Science and Engineering student enrolled in SPR101 Summer Placement Readiness Program and my session schedule is not showing.",
+      "expected": {
+        "master": [
+          "Placements (Career Services)"
+        ],
+        "category": [
+          "SPR101/SPR102-Summer Placement Readiness Program"
+        ],
+        "sub": [
+          "School of Computer Science and Engineering"
+        ]
+      }
+    },
+    {
+      "id": 38,
+      "lang": "en",
+      "subject": "Room not cleaned in BH-5 C",
+      "description": "My room in Boys Hostel B.H-5 C block has not been cleaned for a week and the washroom is dirty.",
+      "expected": {
+        "master": [
+          "Residential Services"
+        ],
+        "category": [
+          "B.H-5 C"
+        ],
+        "sub": [
+          "Cleanliness/Housekeeping"
+        ]
+      }
+    },
+    {
+      "id": 39,
+      "lang": "en",
+      "subject": "how and which ngo has to be select for CDP",
+      "description": "I have raised RMS so many times, no good response. Tell me where to select the NGO with which I am going to do CDP, I don't know the path. Should I choose the NGO on my own or is it compulsory to select only WNS Security for CSE students?",
+      "expected": {
+        "master": [
+          "Examination"
+        ],
+        "category": [
+          "Results/Seating Plan/UMC/Reappear/Improvement Registration"
+        ],
+        "sub": [
+          "Seating Plan/Result Community Development Project (CDP)"
+        ]
+      }
+    },
+    {
+      "id": 40,
+      "lang": "hinglish",
+      "subject": "CDP ka NGO change karna hai",
+      "description": "Maine CDP ke liye galat NGO select kar liya, ab change karna hai. Kaise hoga?",
+      "expected": {
+        "master": [
+          "Examination"
+        ],
+        "category": [
+          "Results/Seating Plan/UMC/Reappear/Improvement Registration"
+        ],
+        "sub": [
+          "Seating Plan/Result Community Development Project (CDP)"
+        ]
+      }
+    }
+  ]
+}

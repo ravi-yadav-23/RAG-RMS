@@ -184,6 +184,49 @@ def best_banner_notice(text: str, notices: Iterable[dict]) -> Optional[dict]:
     return hits[0] if hits else None
 
 
+def related_notices(
+    text: str,
+    notices: Iterable[dict],
+    exclude_ids: Iterable[str] = (),
+    limit: int = 3,
+) -> list[dict]:
+    """
+    Lighter "notices about this topic" list shown under the typing banner.
+
+    A notice is related when a topic word from the student's text (weak ones too,
+    e.g. "attendance", "fee", "exam") appears in the notice TITLE or admin keywords,
+    the same way the notice-board search finds it. Body-only mentions don't count.
+    Unlike the banner this doesn't claim the notice solves the issue, so a single
+    broad word is enough. Safety reports get nothing.
+    """
+    if not text or len(text.strip()) < 3 or is_safety_report(text):
+        return []
+
+    norm_query = normalize(text)
+    query_concepts = _concepts_in(norm_query)
+    excluded = set(exclude_ids)
+    priority_rank = {"urgent": 0, "important": 1, "info": 2}
+
+    hits = []
+    for n in notices:
+        if n.get("id") in excluded:
+            continue
+        title_concepts = set(_concepts_in(normalize(n.get("title", ""))))
+        matched = []
+        for kw in n.get("keywords") or []:
+            kw_norm = normalize(kw)
+            title_concepts.update(_concepts_in(kw_norm))
+            if kw_norm.strip() and _phrase_in(kw_norm.strip(), norm_query):
+                matched.append(kw_norm.strip())
+        # Show the topic name ("hostel"), not the raw abbreviation the student typed ("bh").
+        matched += [c for c in query_concepts if c in title_concepts and c not in matched]
+        if matched:
+            hits.append({**n, "matched_terms": matched})
+
+    hits.sort(key=lambda n: (-len(n["matched_terms"]), priority_rank.get(str(n.get("priority", "info")).lower(), 3)))
+    return hits[:limit]
+
+
 def format_notices_for_prompt(notices: list[dict]) -> str:
     """Render notices as a context block for the LLM."""
     if not notices:

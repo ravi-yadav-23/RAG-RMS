@@ -8,6 +8,10 @@
 const { useState, useEffect, useMemo, useRef } = React;
 
 // ── Application Component ──────────────────────────────────────────────────
+// Where students file the prepared request. Stage 1 does not submit to RMS itself.
+// Override by setting window.RMS_PORTAL_URL before this script loads.
+const RMS_PORTAL_URL = window.RMS_PORTAL_URL || "https://ums.lpu.in/lpuums/";
+
 function App() {
   // Navigation & Step State
   const [activeTab, setActiveTab] = useState("log"); // 'log' | 'history'
@@ -52,28 +56,11 @@ function App() {
   const [noticeCategoryFilter, setNoticeCategoryFilter] = useState("all");
   const [noticeSearchQuery, setNoticeSearchQuery] = useState("");
 
-  // Ticket Confirmation & History State
+  // Prepared-request state. Stage 1 does NOT file anything in RMS (no RMS API yet):
+  // the student gets the request prepared and copies it into the real RMS.
   const [confirmedTicket, setConfirmedTicket] = useState(null);
-  const [historyList, setHistoryList] = useState([
-    {
-      refNo: "LPU-RMS-78241901",
-      categoryPath: "Academics > Examination > Results - Theory/ETP Exams",
-      subject: "Clarification regarding ETP marks discrepancy in MTH166",
-      loggedDate: "2026-08-14",
-      status: "Resolved",
-      official: "Khushbu Sharma (30538)",
-      rating: "⭐⭐⭐⭐⭐"
-    },
-    {
-      refNo: "LPU-RMS-78210342",
-      categoryPath: "Fee and Accounts > Fee Accounts > Tuition/Hostel Fee not updated",
-      subject: "Odd Semester Hostel Fee receipt generation",
-      loggedDate: "2026-07-28",
-      status: "Resolved",
-      official: "Khushbu Sharma (30538)",
-      rating: "⭐⭐⭐⭐"
-    }
-  ]);
+  const [historyList, setHistoryList] = useState([]);
+  const [copied, setCopied] = useState(false);
 
   // Load Auto-Resolved History on Mount (Immutable proof for DSR)
   useEffect(() => {
@@ -107,12 +94,14 @@ function App() {
   // against what the student types. One matcher (rag/notice_matcher.py) serves this
   // banner, the preflight AI and the chatbot, so they always agree.
   const [matchedNotice, setMatchedNotice] = useState(null);
+  const [relatedNotices, setRelatedNotices] = useState([]); // lighter "notices about this topic" list
   const [dismissedNoticeIds, setDismissedNoticeIds] = useState([]);
 
   useEffect(() => {
     const text = (subject + " " + description).trim();
     if (text.length < 3 || notices.length === 0) {
       setMatchedNotice(null);
+      setRelatedNotices([]);
       return;
     }
     const controller = new AbortController();
@@ -124,7 +113,10 @@ function App() {
         signal: controller.signal,
       })
         .then(res => (res.ok ? res.json() : null))
-        .then(data => setMatchedNotice(data && data.notice ? data.notice : null))
+        .then(data => {
+          setMatchedNotice(data && data.notice ? data.notice : null);
+          setRelatedNotices(data && Array.isArray(data.related) ? data.related : []);
+        })
         .catch(err => { if (err.name !== "AbortError") console.warn("Notice match failed:", err); });
     }, 400); // debounce: wait until the student pauses typing
     return () => { clearTimeout(timer); controller.abort(); };
@@ -132,47 +124,101 @@ function App() {
 
   const visibleMatchedNotice =
     matchedNotice && !dismissedNoticeIds.includes(matchedNotice.id) ? matchedNotice : null;
+  const visibleRelatedNotices = relatedNotices.filter(n => !dismissedNoticeIds.includes(n.id));
 
-  // Load Taxonomy on Mount with automatic retry and timeout
+  // Open the Notice Board filtered to one notice (from the typing banner / related list).
+  const openNoticeOnBoard = (notice) => {
+    setNoticeCategoryFilter("all");
+    setNoticeSearchQuery(notice.title || "");
+    setActiveTab("noticeboard");
+  };
+
+  // Anonymous notice engagement events → admin "tickets prevented" counts.
+  // "shown" is sent once per notice and place per page load.
+  const noticeShownRef = useRef(new Set());
+  const sendNoticeEvent = (noticeId, event, source = "banner") => {
+    if (!noticeId) return;
+    if (event === "shown") {
+      const key = `${noticeId}:${source}`;
+      if (noticeShownRef.current.has(key)) return;
+      noticeShownRef.current.add(key);
+    }
+    fetch(`/api/notices/${encodeURIComponent(noticeId)}/events`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ event, source }),
+    }).catch(() => {});
+  };
+
   useEffect(() => {
-    let isMounted = true;
-    let attempts = 0;
+    if (visibleMatchedNotice) sendNoticeEvent(visibleMatchedNotice.id, "shown", "banner");
+  }, [visibleMatchedNotice?.id]);
 
-    const fetchTaxonomy = () => {
-      setTaxonomyLoading(true);
-      const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 6000);
+  // Student says the typing-banner notice already answers their issue: no RMS needed.
+  const handleNoticeSolvesIssue = (notice) => {
+    sendNoticeEvent(notice.id, "resolved", "banner");
+    setDismissedNoticeIds([...dismissedNoticeIds, notice.id]);
+    setSubject("");
+    setDescription("");
+    showNotification("Glad that helped — no RMS request needed. The notice stays on the Notice Board for updates.", "success");
+  };
 
-      fetch("/api/rms/taxonomy", { signal: controller.signal })
-        .then(res => {
-          clearTimeout(timeoutId);
-          if (!res.ok) throw new Error(`HTTP ${res.status}`);
-          return res.json();
-        })
-        .then(data => {
-          if (!isMounted) return;
-          setTaxonomy(data);
-          setTaxonomyLoading(false);
-          if (data.message_types && data.message_types.length > 0) {
-            setMessageType(data.message_types[0]);
-          }
-        })
-        .catch(err => {
-          clearTimeout(timeoutId);
-          console.warn(`[TAXONOMY] Fetch attempt ${attempts + 1} error:`, err);
-          if (attempts < 2 && isMounted) {
-            attempts++;
-            setTimeout(fetchTaxonomy, 2500); // Retry after 2.5s if backend is still booting
-          } else if (isMounted) {
-            setTaxonomyLoading(false);
-            showNotification("Could not load full categories list. Using defaults.", "warning");
-          }
-        });
-    };
+  // Load the RMS department list (taxonomy). The server loads its AI models before it
+  // accepts connections, so a page opened during a (re)start must keep retrying — with
+  // only a few quick retries the dropdowns stayed empty for the life of the tab.
+  const taxonomyFetchRef = useRef({ attempts: 0, timer: null, inFlight: false });
 
+  const fetchTaxonomy = () => {
+    const st = taxonomyFetchRef.current;
+    if (st.inFlight) return;
+    clearTimeout(st.timer);
+    st.inFlight = true;
+    setTaxonomyLoading(true);
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 8000);
+
+    fetch("/api/rms/taxonomy", { signal: controller.signal })
+      .then(res => {
+        clearTimeout(timeoutId);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        return res.json();
+      })
+      .then(data => {
+        if (!data || !data.category_types || data.category_types.length === 0) {
+          throw new Error("empty department list");
+        }
+        st.inFlight = false;
+        st.attempts = 0;
+        setTaxonomy(data);
+        setTaxonomyLoading(false);
+        if (data.message_types && data.message_types.length > 0) {
+          setMessageType(prev => (data.message_types.includes(prev) ? prev : data.message_types[0]));
+        }
+      })
+      .catch(err => {
+        clearTimeout(timeoutId);
+        st.inFlight = false;
+        st.attempts += 1;
+        setTaxonomyLoading(false);
+        console.warn(`[TAXONOMY] Fetch attempt ${st.attempts} failed:`, err);
+        if (st.attempts === 3) {
+          showNotification("Still connecting to the server — the department list will load automatically.", "warning");
+        }
+        if (st.attempts <= 24) {   // ~3 minutes of retries with growing gaps (2.5s → 10s)
+          st.timer = setTimeout(fetchTaxonomy, Math.min(2500 * st.attempts, 10000));
+        }
+      });
+  };
+
+  useEffect(() => {
     fetchTaxonomy();
-    return () => { isMounted = false; };
+    return () => clearTimeout(taxonomyFetchRef.current.timer);
   }, []);
+
+  // Still missing when the student reaches the answer / department step? Try again now.
+  useEffect(() => {
+    if ((step === 2 || step === 3) && !taxonomy) fetchTaxonomy();
+  }, [step]);
 
   // Toast Notification Helper
   const showNotification = (message, type = "info") => {
@@ -209,21 +255,17 @@ function App() {
     return cat ? (cat.sub_categories || []) : [];
   }, [availableCategories, category]);
 
-  // Ensure Sub Category always selects a valid option if current selection is invalid
+  // Keep Sub Category valid for the chosen Category. Never silently pick the first
+  // option (that used to route students to "Behaviour of Staff"): only auto-select
+  // when there is exactly one choice; otherwise the student must choose.
   useEffect(() => {
     if (!availableSubCategories || availableSubCategories.length === 0) return;
-    if (!subCategory || !availableSubCategories.includes(subCategory)) {
-      if (subCategory) {
-        const match = availableSubCategories.find(s => s.toLowerCase() === subCategory.toLowerCase())
-          || availableSubCategories.find(s => s.toLowerCase().includes(subCategory.toLowerCase()) || subCategory.toLowerCase().includes(s.toLowerCase()));
-        if (match) {
-          setSubCategory(match);
-          return;
-        }
-      }
-      // If no valid match, default to the first valid subcategory
-      setSubCategory(availableSubCategories[0]);
+    if (subCategory && availableSubCategories.includes(subCategory)) return;
+    if (subCategory) {
+      const match = availableSubCategories.find(s => s.toLowerCase() === subCategory.toLowerCase());
+      if (match) { setSubCategory(match); return; }
     }
+    setSubCategory(availableSubCategories.length === 1 ? availableSubCategories[0] : "");
   }, [availableSubCategories, subCategory]);
 
   // Sync Dealing Official when Category Changes
@@ -234,7 +276,10 @@ function App() {
       const name = parts[0];
       const code = parts[1] ? ` (${parts[1]})` : "";
       setDealingOfficial(`${name}${code}`);
-    } else if (aiResult && aiResult.category && aiResult.category.dealing_official) {
+    } else if (cat) {
+      // Category exists but RMS lists no dealing official for it
+      setDealingOfficial("Assigned automatically upon submission");
+    } else if (aiResult?.category?.dealing_official && aiResult.category.category === category) {
       const name = aiResult.category.dealing_official;
       const code = aiResult.category.official_code ? ` (${aiResult.category.official_code})` : "";
       setDealingOfficial(`${name}${code}`);
@@ -258,6 +303,15 @@ function App() {
       setDealingOfficial(`${cat.dealing_official}${code}`);
     }
   }, [taxonomy, taxonomyLoading, aiResult]);
+
+  // Tag next to each department field: "Please select" when the AI left it empty
+  // (it couldn't match the RMS list), "Verify" when unsure, else "Suggested".
+  const renderAiTag = (value) => {
+    if (!aiResult) return null;
+    if (!value) return <span className="ai-tag ai-tag-verify">Please select</span>;
+    const unsure = aiResult.confidence === "low" || aiResult.needs_manual_selection;
+    return <span className={unsure ? "ai-tag ai-tag-verify" : "ai-tag"}>{unsure ? "Verify" : "Suggested"}</span>;
+  };
 
   // Instant Category Search filter
   useEffect(() => {
@@ -365,7 +419,7 @@ function App() {
         description: description.trim(),
         ai_answer: aiResult?.answer || "",
         confidence: aiResult?.confidence || "high",
-        sources: aiResult?.sources || (aiResult?.category ? [aiResult.category.master_category, aiResult.category.category] : ["LPU Academic Policies 2026"])
+        sources: aiResult?.sources || []
       };
 
       const res = await fetch("/api/rms/auto-resolve", {
@@ -395,7 +449,7 @@ function App() {
         description: description.trim(),
         ai_answer: aiResult?.answer || "",
         confidence: aiResult?.confidence || "high",
-        sources: ["LPU Academic & Examination Policies 2026"]
+        sources: aiResult?.sources || []
       };
       setConfirmedAutoResolve(fallbackRecord);
       setAutoResolvedList([fallbackRecord, ...autoResolvedList]);
@@ -421,7 +475,7 @@ function App() {
   const handleSubmitRMS = (e) => {
     e.preventDefault();
 
-    if (!masterCategory || !category || !subCategory) {
+    if (!masterCategory || !category || (availableSubCategories.length > 0 && !subCategory)) {
       showNotification("Please select Master Category, Category, and Sub Category.", "warning");
       return;
     }
@@ -436,6 +490,9 @@ function App() {
       return;
     }
 
+    // A notice banner was showing, but the student still needed an RMS
+    if (visibleMatchedNotice) sendNoticeEvent(visibleMatchedNotice.id, "filed_anyway", "banner");
+
     // Log escalation (non-deflected ticket filed) to backend
     fetch("/api/rms/deflection", {
       method: "POST",
@@ -444,31 +501,67 @@ function App() {
         subject: subject.trim(),
         category: `${masterCategory} > ${category}`,
         confidence: aiResult?.confidence || "low",
-        deflected: false
+        deflected: false,
+        // Routing accuracy for the admin dashboard: the department the AI suggested
+        // vs the one the student actually filed under.
+        ai_path: [
+          aiResult?.category?.master_category || "",
+          aiResult?.category?.category || "",
+          aiResult?.category?.sub_category || "",
+        ],
+        final_path: [masterCategory || "", category || "", subCategory || ""],
       })
     }).catch(err => console.warn("Deflection logging failed:", err));
 
-    const newRef = "LPU-RMS-" + Math.floor(10000000 + Math.random() * 90000000);
     const today = new Date().toISOString().split("T")[0];
 
     const ticket = {
-      refNo: newRef,
+      id: `prep-${Date.now()}`,
+      messageType,
       categoryPath: `${masterCategory} > ${category} > ${subCategory}`,
       masterCategory,
       categoryPathShort: `${category} > ${subCategory}`,
-      subject,
-      description,
-      official: dealingOfficial || "Academic Authority",
-      loggedDate: today,
-      status: "Pending",
-      rating: "Pending"
+      subject: subject.trim(),
+      description: description.trim(),
+      contactNo,
+      official: dealingOfficial || "Assigned by RMS",
+      preparedDate: today,
+      status: "Not filed yet",
     };
 
     setConfirmedTicket(ticket);
     setHistoryList([ticket, ...historyList]);
+    setCopied(false);
     setStep(4);
     window.scrollTo({ top: 0, behavior: "smooth" });
-    showNotification("RMS Request Logged Successfully!", "success");
+    showNotification("Request prepared. Copy it and file it in RMS on UMS.", "info");
+  };
+
+  // Plain-text version of a prepared request, ready to paste into RMS.
+  const formatRequestForRMS = (t) => [
+    `Message Type: ${t.messageType || "Grievance"}`,
+    `Category: ${t.categoryPath}`,
+    `Dealing Official: ${t.official}`,
+    `Subject: ${t.subject}`,
+    `Description: ${t.description}`,
+    t.contactNo ? `Contact No: ${t.contactNo}` : "",
+  ].filter(Boolean).join("\n");
+
+  const copyRequest = async (t) => {
+    const text = formatRequestForRMS(t);
+    try {
+      await navigator.clipboard.writeText(text);
+    } catch (_) {
+      // Fallback for http:// or older browsers
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand("copy");
+      document.body.removeChild(ta);
+    }
+    setCopied(true);
+    showNotification("Request details copied. Paste them into the RMS form on UMS.", "success");
   };
 
   const handleResetFlow = () => {
@@ -1111,7 +1204,7 @@ function App() {
                     className={`subnav-pill ${historySubView === 'official' ? 'active' : ''}`}
                     onClick={() => setHistorySubView('official')}
                   >
-                    <span>📋 Official RMS Tickets</span>
+                    <span>📋 Prepared RMS Requests</span>
                     <span className="subnav-badge">{historyList.length}</span>
                   </button>
                   <button 
@@ -1129,45 +1222,51 @@ function App() {
                     <div className="history-info-banner">
                       <span className="info-icon">💡</span>
                       <div className="info-text">
-                        Showing official requests submitted to department dealing officials. Looking for queries resolved through policy guidance? 
+                        Requests you prepared in this session. They are <strong>not filed</strong> until you submit them in RMS on UMS — use "Copy" and paste them there. Looking for queries resolved through policy guidance? 
                         <button type="button" className="btn-inline-link" onClick={() => setHistorySubView('autoresolved')}>
                           Switch to Auto-Resolved ({autoResolvedList.length}) →
                         </button>
                       </div>
                     </div>
 
+                    {historyList.length === 0 ? (
+                      <div className="empty-autoresolved-card">
+                        <div className="empty-icon">📭</div>
+                        <h4>No Prepared Requests Yet</h4>
+                        <p>When a policy answer doesn't resolve your issue, prepare an RMS request in <strong>Log Request</strong> and it will appear here.</p>
+                      </div>
+                    ) : (
                     <div className="table-responsive">
                       <table className="rms-table">
                         <thead>
                           <tr>
-                            <th>RMS No</th>
+                            <th>Prepared On</th>
                             <th>Category</th>
                             <th>Subject</th>
-                            <th>Logged Date</th>
                             <th>Status</th>
                             <th>Dealing Official</th>
-                            <th>Rating</th>
+                            <th></th>
                           </tr>
                         </thead>
                         <tbody>
                           {historyList.map(item => (
-                            <tr key={item.refNo}>
-                              <td><strong>{item.refNo}</strong></td>
+                            <tr key={item.id}>
+                              <td>{item.preparedDate}</td>
                               <td>{item.categoryPath}</td>
                               <td>{item.subject}</td>
-                              <td>{item.loggedDate}</td>
                               <td>
-                                <span className={`status-badge ${item.status === 'Resolved' ? 'status-resolved' : 'status-pending'}`}>
-                                  {item.status}
-                                </span>
+                                <span className="status-badge status-pending">{item.status}</span>
                               </td>
                               <td>{item.official}</td>
-                              <td>{item.rating}</td>
+                              <td>
+                                <button type="button" className="btn-inline-link" onClick={() => copyRequest(item)}>Copy</button>
+                              </td>
                             </tr>
                           ))}
                         </tbody>
                       </table>
                     </div>
+                    )}
                   </div>
                 ) : (
                   /* Auto-Resolved view embedded in History */
@@ -1522,13 +1621,54 @@ function App() {
                               <button
                                 type="button"
                                 className="btn-nmi-view"
+                                style={{ marginLeft: "8px" }}
+                                onClick={() => handleNoticeSolvesIssue(visibleMatchedNotice)}
+                              >
+                                ✓ This solves my issue
+                              </button>
+                              <button
+                                type="button"
+                                className="btn-nmi-view"
                                 style={{ background: "transparent", marginLeft: "8px" }}
-                                onClick={() => setDismissedNoticeIds([...dismissedNoticeIds, visibleMatchedNotice.id])}
+                                onClick={() => {
+                                  sendNoticeEvent(visibleMatchedNotice.id, "dismissed", "banner");
+                                  setDismissedNoticeIds([...dismissedNoticeIds, visibleMatchedNotice.id]);
+                                }}
                               >
                                 Not my issue ✕
                               </button>
                             </div>
                           </div>
+                        </div>
+                      )}
+
+                      {/* Lighter list: other live notices whose title mentions the same topic
+                          (e.g. a bare "attendance"). Not claimed to solve the issue. */}
+                      {visibleRelatedNotices.length > 0 && (
+                        <div className="related-notices-strip">
+                          <div className="rns-heading">
+                            📌 {visibleMatchedNotice ? "Other notices" : "Notices"} about{" "}
+                            <strong>{[...new Set(visibleRelatedNotices.flatMap(n => n.matched_terms || []))].slice(0, 3).join(", ")}</strong>
+                            {" "}— check them before raising an RMS:
+                          </div>
+                          <ul className="rns-list">
+                            {visibleRelatedNotices.map(n => (
+                              <li key={n.id}>
+                                <button
+                                  type="button"
+                                  className="rns-link"
+                                  onClick={() => openNoticeOnBoard(n)}
+                                >
+                                  {n.title}
+                                </button>
+                                {n.expires_at && (
+                                  <span className="rns-meta">
+                                    {" "}· valid until {new Date(n.expires_at).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" })}
+                                  </span>
+                                )}
+                              </li>
+                            ))}
+                          </ul>
                         </div>
                       )}
 
@@ -1574,29 +1714,6 @@ function App() {
                           <strong>Your Query:</strong> {subject}
                         </div>
 
-                        {/* Campus notice the AI judged directly relevant to this query */}
-                        {aiResult?.notice && (
-                          <div className="notice-match-interceptor-banner" style={{ marginBottom: "14px" }}>
-                            <div className="nmi-icon">📢</div>
-                            <div className="nmi-content">
-                              <div className="nmi-heading">
-                                <strong>Active Campus Notice:</strong> {aiResult.notice.title}
-                              </div>
-                              <div className="nmi-desc">{aiResult.notice.summary}</div>
-                              {aiResult.notice.expires_at && (
-                                <div className="nmi-desc" style={{ fontSize: "12px", opacity: 0.8 }}>
-                                  Valid until {new Date(aiResult.notice.expires_at).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" })}
-                                </div>
-                              )}
-                              <div className="nmi-actions">
-                                <button type="button" className="btn-nmi-view" onClick={() => setActiveTab("noticeboard")}>
-                                  Open Notice Board →
-                                </button>
-                              </div>
-                            </div>
-                          </div>
-                        )}
-
                         {/* Differentiated Confidence Guidance */}
                         {aiResult?.confidence === "high" && (
                           <div className="confidence-guidance conf-guidance-high">
@@ -1610,7 +1727,7 @@ function App() {
                             <span><strong>General Policy Guidelines:</strong> Standard institutional rules apply. If your specific case requires exceptional administrative verification or approval, proceed to submit the RMS request below.</span>
                           </div>
                         )}
-                        {aiResult?.confidence === "low" && (
+                        {aiResult?.confidence === "low" && !aiResult?.blocked && (
                           <div className="confidence-guidance conf-guidance-low">
                             <span className="guidance-icon">⚠️</span>
                             <span><strong>Department Verification Recommended:</strong> An exact policy match was not found for your specific scenario. We recommend submitting an RMS request below so the concerned authority can review it directly.</span>
@@ -1735,7 +1852,13 @@ function App() {
                     <div className="prefill-notice">
                       <div className="prefill-icon">📋</div>
                       <div className="prefill-text">
-                        <strong>Department Pre-Selection:</strong> Your request has been mapped to the appropriate department and dealing official based on your topic. Please verify the fields below, enter your contact number, and submit.
+                        {!taxonomy ? (
+                          <><strong>Department List Not Loaded Yet:</strong> We couldn't reach the server to load the RMS departments{aiResult?.category?.category ? <> (the suggested department is <strong>{aiResult.category.master_category} → {aiResult.category.category}</strong>)</> : null}. {taxonomyLoading ? "Retrying…" : <button type="button" className="btn-inline-link" onClick={fetchTaxonomy}>Retry now</button>}</>
+                        ) : aiResult?.needs_manual_selection ? (
+                          <><strong>Please Choose the Department:</strong> We couldn't confidently match your issue to one RMS category, so the fields marked "Please select" are left for you. Use "Search By Category" if you're not sure, then enter your contact number and submit.</>
+                        ) : (
+                          <><strong>Department Pre-Selection:</strong> Your request has been mapped to the appropriate department and dealing official based on your topic. Please verify the fields below, enter your contact number, and submit.</>
+                        )}
                       </div>
                     </div>
 
@@ -1807,11 +1930,7 @@ function App() {
                         <div className="form-group">
                           <label className="field-label" htmlFor="masterCatSelect">
                             Master Category: <span className="required">*</span>
-                            {aiResult && (
-                              <span className={aiResult.confidence === "low" ? "ai-tag ai-tag-verify" : "ai-tag"}>
-                                {aiResult.confidence === "low" ? "Verify" : "Suggested"}
-                              </span>
-                            )}
+                            {renderAiTag(masterCategory)}
                           </label>
                           <select 
                             id="masterCatSelect" 
@@ -1837,11 +1956,7 @@ function App() {
                         <div className="form-group">
                           <label className="field-label" htmlFor="catSelect">
                             Category: <span className="required">*</span>
-                            {aiResult && (
-                              <span className={aiResult.confidence === "low" ? "ai-tag ai-tag-verify" : "ai-tag"}>
-                                {aiResult.confidence === "low" ? "Verify" : "Suggested"}
-                              </span>
-                            )}
+                            {renderAiTag(category)}
                           </label>
                           <select 
                             id="catSelect" 
@@ -1863,20 +1978,19 @@ function App() {
                         <div className="form-group">
                           <label className="field-label" htmlFor="subCatSelect">
                             Sub Category: <span className="required">*</span>
-                            {aiResult && (
-                              <span className={aiResult.confidence === "low" ? "ai-tag ai-tag-verify" : "ai-tag"}>
-                                {aiResult.confidence === "low" ? "Verify" : "Suggested"}
-                              </span>
-                            )}
+                            {availableSubCategories.length > 0 && renderAiTag(subCategory)}
                           </label>
                           <select 
                             id="subCatSelect" 
                             className="form-control select-control ai-highlighted"
                             value={subCategory}
                             onChange={(e) => setSubCategory(e.target.value)}
-                            required
+                            required={availableSubCategories.length > 0}
+                            disabled={!!category && availableSubCategories.length === 0}
                           >
-                            <option value="">Select Sub Category</option>
+                            <option value="">
+                              {category && availableSubCategories.length === 0 ? "No sub-category for this category" : "Select Sub Category"}
+                            </option>
                             {availableSubCategories.map(s => (
                               <option key={s} value={s}>{s}</option>
                             ))}
@@ -1957,7 +2071,7 @@ function App() {
 
                       {/* Buttons */}
                       <div className="form-actions-buttons">
-                        <button type="submit" className="btn-lpu btn-lpu-orange">Save</button>
+                        <button type="submit" className="btn-lpu btn-lpu-orange">Prepare RMS Request</button>
                         <button 
                           type="button" 
                           className="btn-lpu btn-lpu-orange" 
@@ -1973,14 +2087,17 @@ function App() {
                 {step === 4 && confirmedTicket && (
                   <div className="screen-view active">
                     <div className="confirmation-card">
-                      <div className="conf-icon-circle">✓</div>
-                      <h2 className="conf-title">Request Submitted Successfully</h2>
-                      <p className="conf-subtitle">Your RMS has been logged and assigned directly to the concerned department.</p>
+                      <div className="conf-icon-circle">📋</div>
+                      <h2 className="conf-title">Your RMS Request Is Ready to File</h2>
+                      <p className="conf-subtitle">
+                        <strong>It has not been submitted yet.</strong> This assistant prepares your request and picks the right department;
+                        copy the details below and submit them in RMS on UMS.
+                      </p>
 
                       <div className="ticket-summary-box">
                         <div className="summary-item">
-                          <span className="summary-label">RMS Reference No:</span>
-                          <span className="summary-value">{confirmedTicket.refNo}</span>
+                          <span className="summary-label">Message Type:</span>
+                          <span className="summary-value">{confirmedTicket.messageType}</span>
                         </div>
                         <div className="summary-item">
                           <span className="summary-label">Master Category:</span>
@@ -1991,21 +2108,29 @@ function App() {
                           <span className="summary-value">{confirmedTicket.categoryPathShort}</span>
                         </div>
                         <div className="summary-item">
-                          <span className="summary-label">Assigned Dealing Official:</span>
+                          <span className="summary-label">Dealing Official:</span>
                           <span className="summary-value">{confirmedTicket.official}</span>
                         </div>
                         <div className="summary-item">
-                          <span className="summary-label">Expected Resolution Timeline:</span>
-                          <span className="summary-value">3 to 5 Working Days</span>
+                          <span className="summary-label">Subject:</span>
+                          <span className="summary-value">{confirmedTicket.subject}</span>
                         </div>
                       </div>
 
                       <div className="conf-actions">
-                        <button className="btn-lpu btn-lpu-primary" onClick={handleResetFlow}>
-                          Log Another Request
+                        <button className="btn-lpu btn-lpu-primary" onClick={() => copyRequest(confirmedTicket)}>
+                          {copied ? "✓ Copied" : "Copy Request Details"}
                         </button>
-                        <button className="btn-lpu btn-lpu-secondary" onClick={() => setActiveTab("history")}>
-                          View RMS History
+                        <a className="btn-lpu btn-lpu-orange" href={RMS_PORTAL_URL} target="_blank" rel="noopener noreferrer">
+                          Open UMS to File in RMS ↗
+                        </a>
+                      </div>
+                      <div className="conf-actions">
+                        <button className="btn-lpu btn-lpu-secondary" onClick={handleResetFlow}>
+                          Prepare Another Request
+                        </button>
+                        <button className="btn-lpu btn-lpu-secondary" onClick={() => { setHistorySubView("official"); setActiveTab("history"); }}>
+                          View Prepared Requests
                         </button>
                       </div>
                     </div>
@@ -2099,7 +2224,7 @@ function App() {
                     ))}
                   </ul>
                 ) : (
-                  <div className="slip-sources-empty">Verified against institutional academic and examination regulations.</div>
+                  <div className="slip-sources-empty">No official document was cited for this answer.</div>
                 )}
               </div>
             </div>

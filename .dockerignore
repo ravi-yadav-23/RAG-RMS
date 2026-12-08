@@ -1,10 +1,28 @@
 .git
 .venv
+venv
 __pycache__
 *.pyc
 *.pyo
 *.pyd
+
+# Secrets — never inside the image (set them as host environment variables)
 .env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Local-only folders
 scratch
+.vscode
+.idea
 logs/*.jsonl
 evaluation/results_*.json
+evaluation/eval_results.json
+
+# Not used by the running app (kept in the GitHub repo for reference)
+ml_classifier
+stage2_rms_assistant
+evaluation
+deploy

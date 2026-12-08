@@ -6,7 +6,8 @@ Infers and attaches metadata to each document chunk before storing in ChromaDB.
 Metadata stored per chunk:
     doc_name       - Human-readable document name (from filename)
     doc_type       - policy | form | notice | guideline | schedule | other
-    category       - academic | hostel | fees | examination | scholarships | general
+    category       - top-level folder under documents/ (academic, hostel, placements, …);
+                     keyword guess only for files outside documents/
     file_path      - Absolute path to source file
     file_name      - Just the filename
     academic_year  - Extracted from filename/path (e.g. "2026")
@@ -109,6 +110,12 @@ def _infer_doc_type(file_name: str) -> str:
     return "other"
 
 
+def _documents_root() -> Path:
+    import config
+    root = config.DOCUMENTS_ROOT or (Path(__file__).resolve().parents[1] / "documents")
+    return Path(root).resolve()
+
+
 def _infer_category(
     file_name: str,
     file_path: str,
@@ -116,15 +123,22 @@ def _infer_category(
 ) -> str:
     """
     Infer category from:
-    1. The folder name (most reliable — user placed it there intentionally)
-    2. Keywords in the filename
-    3. Keywords in the parent directory name
+    1. The top-level folder under documents/ (most reliable — the admin placed it
+       there intentionally, and the admin panel treats folder name == category).
+       Any folder name is accepted, e.g. documents/Placements → "placements".
+    2. A known category name inside the path (files outside documents/)
+    3. Keywords in the filename
     """
-    # Priority 1: explicit folder hint
-    if folder_hint:
-        for cat in _CATEGORY_KEYWORDS:
-            if folder_hint.lower() == cat:
-                return cat
+    # Priority 1: explicit folder hint, or the first folder below documents/
+    if not folder_hint:
+        try:
+            rel = Path(file_path).resolve().relative_to(_documents_root())
+            if len(rel.parts) > 1:
+                folder_hint = rel.parts[0]
+        except (ValueError, OSError):
+            pass
+    if folder_hint and folder_hint.strip():
+        return folder_hint.strip().lower().replace(" ", "_")
 
     # Priority 2: folder in path
     path_parts = Path(file_path).parts

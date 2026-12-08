@@ -1,0 +1,203 @@
+{
+  "_about": "Retrieval regression set. 'in_kb': questions answerable from a document in documents/ (expected_file = substring of the file name that must be retrieved). 'out_of_kb': topics with NO document in the knowledge base; their top reranker score should stay below the medium threshold. Run: python -m evaluation.retrieval_eval 'expected_text' (optional) = a phrase from the answer that must appear in one of the top reranked chunks (the text Gemini actually sees).",
+  "in_kb": [
+    {
+      "q": "What CGPA do I need to apply for the credit transfer option to study abroad?",
+      "expected_file": "CT.pdf",
+      "expected_text": "6.5 CGPA"
+    },
+    {
+      "q": "Can I take credit transfer if I have a backlog or reappear?",
+      "expected_file": "CT.pdf",
+      "expected_text": "no backlog"
+    },
+    {
+      "q": "After how many years at LPU will I be sent to the partner university for credit transfer?",
+      "expected_file": "CT.pdf",
+      "expected_text": "at least one year"
+    },
+    {
+      "q": "How much refund do I get if I cancel my hostel residence facility?",
+      "expected_file": "Residential Facilities Refund",
+      "expected_text": "20%"
+    },
+    {
+      "q": "How do I apply for cancellation of my residential facility on UMS?",
+      "expected_file": "Residential Facilities Refund",
+      "expected_text": "Residential Services"
+    },
+    {
+      "q": "Will I get a refund if my hostel facility is cancelled due to an indiscipline case?",
+      "expected_file": "Residential Facilities Refund",
+      "expected_text": "not be eligible for any refund"
+    },
+    {
+      "q": "What are the mess charges for standard mess with 3 meals?",
+      "expected_file": "Charges For Residential",
+      "expected_text": "44000"
+    },
+    {
+      "q": "How much does a studio apartment with AC and attached washroom cost per year?",
+      "expected_file": "Charges For Residential",
+      "expected_text": null
+    },
+    {
+      "q": "What are the laundry charges in the hostel?",
+      "expected_file": "Charges For Residential",
+      "expected_text": "Laundry Charges"
+    },
+    {
+      "q": "What facilities are provided in a studio apartment room?",
+      "expected_file": "Facilities Available",
+      "expected_text": "Air Conditioner in each room"
+    },
+    {
+      "q": "Is a geyser available in the attached washroom of apartment rooms?",
+      "expected_file": "Facilities Available",
+      "expected_text": "Geyser"
+    },
+    {
+      "q": "What is the backlog registration fee if I have a scholarship?",
+      "expected_file": "Backlog",
+      "expected_text": "1/10th"
+    },
+    {
+      "q": "What is the meaning of backlog and summer term registration?",
+      "expected_file": "FAQ, Do and Donts",
+      "expected_text": "pending course"
+    },
+    {
+      "q": "How many times in a year does backlog registration open?",
+      "expected_file": "FAQ, Do and Donts",
+      "expected_text": "thrice"
+    },
+    {
+      "q": "What is the UMS path for backlog course registration?",
+      "expected_file": "Backlog",
+      "expected_text": "UMS Navi"
+    },
+    {
+      "q": "How many backlog course preferences can I submit for summer term?",
+      "expected_file": "coursepreferenceblst",
+      "expected_text": "maximum 5"
+    },
+    {
+      "q": "What is the minimum CGPA to become a Student Placement Coordinator?",
+      "expected_file": "SPC Appointment",
+      "expected_text": "Minimum 5 CGPA"
+    },
+    {
+      "q": "What benefits do Student Placement Coordinators get?",
+      "expected_file": "SPC Appointment",
+      "expected_text": "Free meals"
+    },
+    {
+      "q": "What happens if I exit from career services, can I come back for placements?",
+      "expected_file": "EXIT from placements",
+      "expected_text": "cannot stake claim"
+    },
+    {
+      "q": "Do I still have to pay the PEP fee after exiting placement services?",
+      "expected_file": "EXIT from placements",
+      "expected_text": "PEP fee"
+    },
+    {
+      "q": "How do I surrender or reject a placement offer?",
+      "expected_file": "Offer Rejection",
+      "expected_text": "Surrendering"
+    },
+    {
+      "q": "I was debarred for not attending a placement drive, how do I get reinstated?",
+      "expected_file": "Reinstatement",
+      "expected_text": "Reinstatement"
+    },
+    {
+      "q": "I am not receiving placement drive messages even though I am eligible",
+      "expected_file": "Placement FAQs",
+      "expected_text": "contact details"
+    },
+    {
+      "q": "Until when must I clear my backlogs to be eligible for campus placement?",
+      "expected_file": "Placement FAQs",
+      "expected_text": "standing reappears"
+    },
+    {
+      "q": "Can I register for placements now if I did not opt earlier?",
+      "expected_file": "Placement FAQs",
+      "expected_text": "not opted for placements earlier"
+    },
+    {
+      "q": "What grade benefit do I get for a GRE score of 322?",
+      "expected_file": "IELTS_GRE_TOEFL",
+      "expected_text": "321-325"
+    },
+    {
+      "q": "What academic benefit is given for IELTS band 6?",
+      "expected_file": "IELTS_GRE_TOEFL",
+      "expected_text": "60-78"
+    },
+    {
+      "q": "What benefit do I get for CAT percentile above 80?",
+      "expected_file": "IELTS_GRE_TOEFL",
+      "expected_text": "80-84.99"
+    },
+    {
+      "q": "How many courses get grade upgradation if I am placed with a package above 20 LPA?",
+      "expected_file": "2023BatchAcademicBenefit",
+      "expected_text": "Above 20"
+    },
+    {
+      "q": "What marks are awarded for scoring 75% in a proctored NPTEL MOOC?",
+      "expected_file": "AcademicBenefits.pdf",
+      "expected_text": "80% of maximum marks"
+    },
+    {
+      "q": "How do I apply for academic benefit against a MOOC certification on UMS?",
+      "expected_file": "stepbystepMooc",
+      "expected_text": "Category B"
+    },
+    {
+      "q": "What is the eligibility for up to 10% attendance relaxation under EDU Revolution?",
+      "expected_file": "Academic Benefits1",
+      "expected_text": "7.5"
+    },
+    {
+      "q": "What grade benefit do I get if my patent is granted?",
+      "expected_file": "Academic Benefits1",
+      "expected_text": "Patent Granted"
+    },
+    {
+      "q": "What is revenue generation under the Earn Your Fee vision?",
+      "expected_file": "Academic Benefits1",
+      "expected_text": "Earn Your Fee"
+    },
+    {
+      "q": "What CGPA is needed to join the Student Education Revolution Board?",
+      "expected_file": "Eligibilty criteria",
+      "expected_text": "6.5 or above"
+    },
+    {
+      "q": "What is the difference between internship and on job training?",
+      "expected_file": "ojt_internship",
+      "expected_text": "On Job Training"
+    }
+  ],
+  "out_of_kb": [
+    "How do I change my exam centre?",
+    "The mess food quality is very bad",
+    "Wi-Fi is not working in my hostel room",
+    "I forgot my UMS password",
+    "How much is the library fine for late return of a book?",
+    "What are the bus timings to Jalandhar?",
+    "I lost my student ID card, how do I get a new one?",
+    "Seniors are ragging me in the hostel",
+    "What are the health centre OPD timings?",
+    "I want to book a counselling session",
+    "What is the uniform policy for students?",
+    "How do I change my programme or branch?",
+    "What is the late fine for paying the semester fee late?",
+    "How do I apply for re-evaluation of my end term paper?",
+    "My result is not showing on UMS",
+    "How do I get a refund of my tuition fee as a continuing student?"
+  ]
+}

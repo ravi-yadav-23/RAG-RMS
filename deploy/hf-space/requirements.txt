@@ -1,0 +1,53 @@
+# requirements.txt for the Hugging Face GRADIO Space (uploaded as the Space's requirements.txt).
+# Same as the project's requirements.txt except:
+#   - CPU-only PyTorch (the default Linux wheel bundles ~4 GB of unused CUDA libraries)
+#   - fastapi 0.115 and python-multipart 0.0.20: Gradio 5.50 (the Space's SDK) needs them
+# Hugging Face installs gradio itself from sdk_version in the Space README.
+--extra-index-url https://download.pytorch.org/whl/cpu
+torch==2.5.1+cpu
+
+# Core RAG
+chromadb==0.5.3
+sentence-transformers==3.0.1
+# Pinned to the versions tested locally (unpinned, a server build can pull newer, incompatible ones)
+transformers==4.57.6
+tokenizers==0.22.2
+huggingface_hub==0.36.2
+numpy==1.26.4
+
+# LLM
+google-generativeai==0.8.6
+
+# API
+fastapi==0.115.14
+uvicorn[standard]==0.30.3
+python-multipart==0.0.20
+pydantic==2.7.4
+
+# Document parsing
+pymupdf4llm==0.0.17
+PyMuPDF==1.24.10
+pypdf==4.3.1
+python-docx==1.1.2
+openpyxl==3.1.5
+python-pptx==0.6.23
+beautifulsoup4==4.12.3
+requests==2.32.3
+lxml==5.2.2
+
+# OCR (for scanned PDFs)
+pytesseract==0.3.10
+pdf2image==1.17.0
+Pillow==10.4.0
+
+# Utilities
+python-dotenv==1.0.1
+tqdm==4.66.5
+
+tiktoken==0.7.0
+
+# Hybrid retrieval
+rank-bm25==0.2.2
+
+# Rate limiting & Safety
+slowapi==0.1.9

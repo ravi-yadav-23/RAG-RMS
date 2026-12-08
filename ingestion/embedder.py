@@ -97,6 +97,16 @@ def get_embed_model() -> SentenceTransformer:
 
 
 
+def _token_counter(model: SentenceTransformer):
+    """Count tokens exactly as the embedding model will see them (without special tokens)."""
+    tokenizer = model.tokenizer
+
+    def count(text: str) -> int:
+        return len(tokenizer(text, add_special_tokens=False, truncation=False, verbose=False)["input_ids"])
+
+    return count
+
+
 # ─────────────────────────────────────────────────────────────────────────────
 # Core ingestion functions
 # ─────────────────────────────────────────────────────────────────────────────
@@ -139,18 +149,19 @@ def ingest_file(file_path: str, folder_hint: str = None) -> dict:
     category = _infer_category(doc_info["file_name"], doc_info["file_path"], folder_hint)
     context_header = f"[Document: {doc_name} | Category: {category}]"
 
+    model = get_embed_model()
     chunks = chunk_text(
         doc_info["text"],
-        chunk_size=config.CHUNK_SIZE,
-        chunk_overlap=config.CHUNK_OVERLAP,
+        max_tokens=min(config.CHUNK_MAX_TOKENS, model.max_seq_length or config.CHUNK_MAX_TOKENS),
+        overlap_tokens=config.CHUNK_OVERLAP_TOKENS,
         context_header=context_header,
+        count_tokens=_token_counter(model),
     )
     if not chunks:
         return {"file": str(path.name), "status": "skipped", "chunks": 0, "reason": "no valid chunks produced"}
 
 
     # 4. Embed
-    model = get_embed_model()
     embeddings = model.encode(chunks, show_progress_bar=False, batch_size=32).tolist()
 
     # 5. Build metadata + IDs

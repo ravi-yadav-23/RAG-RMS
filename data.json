@@ -8,58 +8,561 @@
   ],
   "location_data": {
     "blocks": [
-      { "block": "Block 1", "sub_blocks": ["A", "B", "C", "D", "E", "F"] },
-      { "block": "Block 2", "sub_blocks": ["A", "B", "C", "D", "E", "F"] },
-      { "block": "Block 3", "sub_blocks": ["A", "B", "C", "D", "E", "F"] },
-      { "block": "Block 4", "sub_blocks": ["A", "B", "C", "D", "E", "F"] },
-      { "block": "Block 5", "sub_blocks": ["A", "B", "C", "D", "E", "F"] },
-      { "block": "Block 6", "sub_blocks": ["A", "B", "C", "D", "E", "F"] },
-      { "block": "Block 7", "sub_blocks": ["A", "B", "C", "D", "E", "F"] },
-      { "block": "Block 8", "sub_blocks": ["A", "B", "C", "D", "E", "F"] },
-      { "block": "Block 9", "sub_blocks": ["A", "B", "C", "D", "E", "F"] },
-      { "block": "Block 10", "sub_blocks": ["A", "B", "C", "D", "E", "F"] },
-      { "block": "Block 11", "sub_blocks": ["A", "B", "C", "D", "E", "F"] },
-      { "block": "Block 12", "sub_blocks": ["A", "B", "C", "D", "E", "F"] },
-      { "block": "Block 13", "sub_blocks": ["A", "B", "C", "D", "E", "F"] },
-      { "block": "Block 14", "sub_blocks": ["A", "B", "C", "D", "E", "F"] },
-      { "block": "Block 15", "sub_blocks": ["A", "B", "C", "D", "E", "F"] },
-      { "block": "Block 16", "sub_blocks": ["A", "B", "C", "D", "E", "F"] },
-      { "block": "Block 17", "sub_blocks": ["A", "B", "C", "D", "E", "F"] },
-      { "block": "Block 18", "sub_blocks": ["A", "B", "C", "D", "E", "F"] },
-      { "block": "Block 19", "sub_blocks": ["A", "B", "C", "D", "E", "F"] },
-      { "block": "Block 20", "sub_blocks": ["A", "B", "C", "D", "E", "F"] },
-      { "block": "Block 21", "sub_blocks": ["A", "B", "C", "D", "E", "F"] },
-      { "block": "Block 22", "sub_blocks": ["A", "B", "C", "D", "E", "F"] },
-      { "block": "Block 23", "sub_blocks": ["A", "B", "C", "D", "E", "F"] },
-      { "block": "Block 24", "sub_blocks": ["A", "B", "C", "D", "E", "F"] },
-      { "block": "Block 25", "sub_blocks": ["A", "B", "C", "D", "E", "F"] },
-      { "block": "Block 26", "sub_blocks": ["A", "B", "C", "D", "E", "F"] },
-      { "block": "Block 27", "sub_blocks": ["A", "B", "C", "D", "E", "F"] },
-      { "block": "Block 28", "sub_blocks": ["A", "B", "C", "D", "E", "F"] },
-      { "block": "Block 29", "sub_blocks": ["A", "B", "C", "D", "E", "F"] },
-      { "block": "Block 30", "sub_blocks": ["A", "B", "C", "D", "E", "F"] },
-      { "block": "Block 31", "sub_blocks": ["A", "B", "C", "D", "E", "F"] },
-      { "block": "Block 32", "sub_blocks": ["A", "B", "C", "D", "E", "F"] },
-      { "block": "Block 33", "sub_blocks": ["A", "B", "C", "D", "E", "F"] },
-      { "block": "Block 34", "sub_blocks": ["A", "B", "C", "D", "E", "F"] },
-      { "block": "Block 35", "sub_blocks": ["A", "B", "C", "D", "E", "F"] },
-      { "block": "Block 36", "sub_blocks": ["A", "B", "C", "D", "E", "F"] },
-      { "block": "Block 37", "sub_blocks": ["A", "B", "C", "D", "E", "F"] },
-      { "block": "Block 38", "sub_blocks": ["A", "B", "C", "D", "E", "F"] },
-      { "block": "Block 39", "sub_blocks": ["A", "B", "C", "D", "E", "F"] },
-      { "block": "Block 40", "sub_blocks": ["A", "B", "C", "D", "E", "F"] },
-      { "block": "Block 41", "sub_blocks": ["A", "B", "C", "D", "E", "F"] },
-      { "block": "Block 42", "sub_blocks": ["A", "B", "C", "D", "E", "F"] },
-      { "block": "Block 43", "sub_blocks": ["A", "B", "C", "D", "E", "F"] },
-      { "block": "Block 44", "sub_blocks": ["A", "B", "C", "D", "E", "F"] },
-      { "block": "Block 45", "sub_blocks": ["A", "B", "C", "D", "E", "F"] },
-      { "block": "Block 46", "sub_blocks": ["A", "B", "C", "D", "E", "F"] },
-      { "block": "Block 47", "sub_blocks": ["A", "B", "C", "D", "E", "F"] },
-      { "block": "Block 48", "sub_blocks": ["A", "B", "C", "D", "E", "F"] },
-      { "block": "Block 49", "sub_blocks": ["A", "B", "C", "D", "E", "F"] },
-      { "block": "Block 50", "sub_blocks": ["A", "B", "C", "D", "E", "F"] }
+      {
+        "block": "Block 1",
+        "sub_blocks": [
+          "A",
+          "B",
+          "C",
+          "D",
+          "E",
+          "F"
+        ]
+      },
+      {
+        "block": "Block 2",
+        "sub_blocks": [
+          "A",
+          "B",
+          "C",
+          "D",
+          "E",
+          "F"
+        ]
+      },
+      {
+        "block": "Block 3",
+        "sub_blocks": [
+          "A",
+          "B",
+          "C",
+          "D",
+          "E",
+          "F"
+        ]
+      },
+      {
+        "block": "Block 4",
+        "sub_blocks": [
+          "A",
+          "B",
+          "C",
+          "D",
+          "E",
+          "F"
+        ]
+      },
+      {
+        "block": "Block 5",
+        "sub_blocks": [
+          "A",
+          "B",
+          "C",
+          "D",
+          "E",
+          "F"
+        ]
+      },
+      {
+        "block": "Block 6",
+        "sub_blocks": [
+          "A",
+          "B",
+          "C",
+          "D",
+          "E",
+          "F"
+        ]
+      },
+      {
+        "block": "Block 7",
+        "sub_blocks": [
+          "A",
+          "B",
+          "C",
+          "D",
+          "E",
+          "F"
+        ]
+      },
+      {
+        "block": "Block 8",
+        "sub_blocks": [
+          "A",
+          "B",
+          "C",
+          "D",
+          "E",
+          "F"
+        ]
+      },
+      {
+        "block": "Block 9",
+        "sub_blocks": [
+          "A",
+          "B",
+          "C",
+          "D",
+          "E",
+          "F"
+        ]
+      },
+      {
+        "block": "Block 10",
+        "sub_blocks": [
+          "A",
+          "B",
+          "C",
+          "D",
+          "E",
+          "F"
+        ]
+      },
+      {
+        "block": "Block 11",
+        "sub_blocks": [
+          "A",
+          "B",
+          "C",
+          "D",
+          "E",
+          "F"
+        ]
+      },
+      {
+        "block": "Block 12",
+        "sub_blocks": [
+          "A",
+          "B",
+          "C",
+          "D",
+          "E",
+          "F"
+        ]
+      },
+      {
+        "block": "Block 13",
+        "sub_blocks": [
+          "A",
+          "B",
+          "C",
+          "D",
+          "E",
+          "F"
+        ]
+      },
+      {
+        "block": "Block 14",
+        "sub_blocks": [
+          "A",
+          "B",
+          "C",
+          "D",
+          "E",
+          "F"
+        ]
+      },
+      {
+        "block": "Block 15",
+        "sub_blocks": [
+          "A",
+          "B",
+          "C",
+          "D",
+          "E",
+          "F"
+        ]
+      },
+      {
+        "block": "Block 16",
+        "sub_blocks": [
+          "A",
+          "B",
+          "C",
+          "D",
+          "E",
+          "F"
+        ]
+      },
+      {
+        "block": "Block 17",
+        "sub_blocks": [
+          "A",
+          "B",
+          "C",
+          "D",
+          "E",
+          "F"
+        ]
+      },
+      {
+        "block": "Block 18",
+        "sub_blocks": [
+          "A",
+          "B",
+          "C",
+          "D",
+          "E",
+          "F"
+        ]
+      },
+      {
+        "block": "Block 19",
+        "sub_blocks": [
+          "A",
+          "B",
+          "C",
+          "D",
+          "E",
+          "F"
+        ]
+      },
+      {
+        "block": "Block 20",
+        "sub_blocks": [
+          "A",
+          "B",
+          "C",
+          "D",
+          "E",
+          "F"
+        ]
+      },
+      {
+        "block": "Block 21",
+        "sub_blocks": [
+          "A",
+          "B",
+          "C",
+          "D",
+          "E",
+          "F"
+        ]
+      },
+      {
+        "block": "Block 22",
+        "sub_blocks": [
+          "A",
+          "B",
+          "C",
+          "D",
+          "E",
+          "F"
+        ]
+      },
+      {
+        "block": "Block 23",
+        "sub_blocks": [
+          "A",
+          "B",
+          "C",
+          "D",
+          "E",
+          "F"
+        ]
+      },
+      {
+        "block": "Block 24",
+        "sub_blocks": [
+          "A",
+          "B",
+          "C",
+          "D",
+          "E",
+          "F"
+        ]
+      },
+      {
+        "block": "Block 25",
+        "sub_blocks": [
+          "A",
+          "B",
+          "C",
+          "D",
+          "E",
+          "F"
+        ]
+      },
+      {
+        "block": "Block 26",
+        "sub_blocks": [
+          "A",
+          "B",
+          "C",
+          "D",
+          "E",
+          "F"
+        ]
+      },
+      {
+        "block": "Block 27",
+        "sub_blocks": [
+          "A",
+          "B",
+          "C",
+          "D",
+          "E",
+          "F"
+        ]
+      },
+      {
+        "block": "Block 28",
+        "sub_blocks": [
+          "A",
+          "B",
+          "C",
+          "D",
+          "E",
+          "F"
+        ]
+      },
+      {
+        "block": "Block 29",
+        "sub_blocks": [
+          "A",
+          "B",
+          "C",
+          "D",
+          "E",
+          "F"
+        ]
+      },
+      {
+        "block": "Block 30",
+        "sub_blocks": [
+          "A",
+          "B",
+          "C",
+          "D",
+          "E",
+          "F"
+        ]
+      },
+      {
+        "block": "Block 31",
+        "sub_blocks": [
+          "A",
+          "B",
+          "C",
+          "D",
+          "E",
+          "F"
+        ]
+      },
+      {
+        "block": "Block 32",
+        "sub_blocks": [
+          "A",
+          "B",
+          "C",
+          "D",
+          "E",
+          "F"
+        ]
+      },
+      {
+        "block": "Block 33",
+        "sub_blocks": [
+          "A",
+          "B",
+          "C",
+          "D",
+          "E",
+          "F"
+        ]
+      },
+      {
+        "block": "Block 34",
+        "sub_blocks": [
+          "A",
+          "B",
+          "C",
+          "D",
+          "E",
+          "F"
+        ]
+      },
+      {
+        "block": "Block 35",
+        "sub_blocks": [
+          "A",
+          "B",
+          "C",
+          "D",
+          "E",
+          "F"
+        ]
+      },
+      {
+        "block": "Block 36",
+        "sub_blocks": [
+          "A",
+          "B",
+          "C",
+          "D",
+          "E",
+          "F"
+        ]
+      },
+      {
+        "block": "Block 37",
+        "sub_blocks": [
+          "A",
+          "B",
+          "C",
+          "D",
+          "E",
+          "F"
+        ]
+      },
+      {
+        "block": "Block 38",
+        "sub_blocks": [
+          "A",
+          "B",
+          "C",
+          "D",
+          "E",
+          "F"
+        ]
+      },
+      {
+        "block": "Block 39",
+        "sub_blocks": [
+          "A",
+          "B",
+          "C",
+          "D",
+          "E",
+          "F"
+        ]
+      },
+      {
+        "block": "Block 40",
+        "sub_blocks": [
+          "A",
+          "B",
+          "C",
+          "D",
+          "E",
+          "F"
+        ]
+      },
+      {
+        "block": "Block 41",
+        "sub_blocks": [
+          "A",
+          "B",
+          "C",
+          "D",
+          "E",
+          "F"
+        ]
+      },
+      {
+        "block": "Block 42",
+        "sub_blocks": [
+          "A",
+          "B",
+          "C",
+          "D",
+          "E",
+          "F"
+        ]
+      },
+      {
+        "block": "Block 43",
+        "sub_blocks": [
+          "A",
+          "B",
+          "C",
+          "D",
+          "E",
+          "F"
+        ]
+      },
+      {
+        "block": "Block 44",
+        "sub_blocks": [
+          "A",
+          "B",
+          "C",
+          "D",
+          "E",
+          "F"
+        ]
+      },
+      {
+        "block": "Block 45",
+        "sub_blocks": [
+          "A",
+          "B",
+          "C",
+          "D",
+          "E",
+          "F"
+        ]
+      },
+      {
+        "block": "Block 46",
+        "sub_blocks": [
+          "A",
+          "B",
+          "C",
+          "D",
+          "E",
+          "F"
+        ]
+      },
+      {
+        "block": "Block 47",
+        "sub_blocks": [
+          "A",
+          "B",
+          "C",
+          "D",
+          "E",
+          "F"
+        ]
+      },
+      {
+        "block": "Block 48",
+        "sub_blocks": [
+          "A",
+          "B",
+          "C",
+          "D",
+          "E",
+          "F"
+        ]
+      },
+      {
+        "block": "Block 49",
+        "sub_blocks": [
+          "A",
+          "B",
+          "C",
+          "D",
+          "E",
+          "F"
+        ]
+      },
+      {
+        "block": "Block 50",
+        "sub_blocks": [
+          "A",
+          "B",
+          "C",
+          "D",
+          "E",
+          "F"
+        ]
+      }
     ],
-    "room_types": ["Room No", "Any Other"]
+    "room_types": [
+      "Room No",
+      "Any Other"
+    ]
   },
   "category_types": [
     {
@@ -69,9 +572,10 @@
           "name": "Academics",
           "categories": [
             {
-              "name": "Academics",
+              "name": "Academics Concerns",
               "dealing_person": "Khushbu Sharma::30538",
               "sub_categories": [
+                "AI Literacy Course",
                 "Backlog / Summer Term Registration",
                 "Behaviour of Staff",
                 "Change of Programme",
@@ -166,7 +670,7 @@
           "name": "Examination",
           "categories": [
             {
-              "name": "Examination",
+              "name": "Results/Seating Plan/UMC/Reappear/Improvement Registration",
               "dealing_person": "Khushbu Sharma::30538",
               "sub_categories": [
                 "Behaviour of Staff",
@@ -206,24 +710,42 @@
           "name": "Fee and Accounts",
           "categories": [
             {
-              "name": "Fee Accounts",
+              "name": "Academic Fee",
               "dealing_person": "Khushbu Sharma::30538",
               "sub_categories": [
+                "Academic Fee not updated",
+                "Academic Fee Schedule and Guidelines",
+                "Academic Scholarship Related Issues",
                 "Behaviour of Staff",
                 "Demand Letter (for Loan) / Tuition Fee Certificates (for Tax Rebate)",
                 "Fee Refund (Continuing Students) / Reimbursement",
-                "Fee Schedule and Guidelines",
                 "Fee Structure Document (Loan Letter - Continuing Students)",
-                "Refund (for programme complete)",
-                "Scholarship Related Issues",
-                "Tuition/Hostel Fee not updated"
+                "Refund (for programme complete)"
+              ]
+            },
+            {
+              "name": "Residential Fee",
+              "dealing_person": "Khushbu Sharma::30538",
+              "sub_categories": [
+                "Behaviour of Staff",
+                "Deallocation of Residential/Mess/Laundry",
+                "Residential Electricity Charges",
+                "Residential Fee not updated",
+                "Residential Fee Schedule and Guidelines",
+                "Scholarship/EDB of Residential/Mess/Laundry Issues"
               ]
             }
           ]
         },
         {
           "name": "International Affairs",
-          "categories": []
+          "categories": [
+            {
+              "name": "Visa / FRRO",
+              "dealing_person": "Khushbu Sharma::30538",
+              "sub_categories": []
+            }
+          ]
         },
         {
           "name": "IT-Network/Internet/Wi-fi/UMS",
@@ -231,7 +753,6 @@
             {
               "name": "IT-Network/Internet/Wi-fi/UMS",
               "dealing_person": "Khushbu Sharma::30538",
-              "has_location_fields": true,
               "sub_categories": [
                 "Behaviour of Staff",
                 "Internet Access/Speed/Any Other",
@@ -242,7 +763,8 @@
                 "UMS Password",
                 "UMS/Software Issue/ Any Other",
                 "Wi-Fi Signals/Connectivity/Any Other"
-              ]
+              ],
+              "has_location_fields": true
             }
           ]
         },
@@ -251,133 +773,146 @@
           "categories": [
             {
               "name": "Central Library(Block 37)",
-              "has_subject_field": true,
+              "dealing_person": "Khushbu Sharma::30538",
               "sub_categories": [
                 "Behaviour of Staff",
                 "Library Fines/Issue & Returns/NO-Dues Clearance",
                 "Library Resources(Books/Newspapers/Journals/Magazines/e-resources/Computer center/Plagiarism Detection Software)",
                 "Library Timings/ Library Discipline /Baggage Counter"
-              ]
+              ],
+              "has_subject_field": true
             },
             {
               "name": "Library of Mittal School of Business(Block-14)",
-              "has_subject_field": true,
+              "dealing_person": "Khushbu Sharma::30538",
               "sub_categories": [
                 "Behaviour of Staff",
                 "Library Fines/Issue & Returns/NO-Dues Clearance",
                 "Library Resources(Books/Newspapers/Journals/Magazines/e-resources/Computer center/Plagiarism Detection Software)",
                 "Library Timings/ Library Discipline /Baggage Counter"
-              ]
+              ],
+              "has_subject_field": true
             },
             {
               "name": "Library of Education(Block-18)",
-              "has_subject_field": true,
+              "dealing_person": "Khushbu Sharma::30538",
               "sub_categories": [
                 "Behaviour of Staff",
                 "Library Fines/Issue & Returns/NO-Dues Clearance",
                 "Library Resources(Books/Newspapers/Journals/Magazines/e-resources/Computer center/Plagiarism Detection Software)",
                 "Library Timings/ Library Discipline /Baggage Counter"
-              ]
+              ],
+              "has_subject_field": true
             },
             {
               "name": "Library of School of Law(Block-20)",
-              "has_subject_field": true,
+              "dealing_person": "Khushbu Sharma::30538",
               "sub_categories": [
                 "Behaviour of Staff",
                 "Library Fines/Issue & Returns/NO-Dues Clearance",
                 "Library Resources(Books/Newspapers/Journals/Magazines/e-resources/Computer center/Plagiarism Detection Software)",
                 "Library Timings/ Library Discipline /Baggage Counter"
-              ]
+              ],
+              "has_subject_field": true
             },
             {
               "name": "LIT (Pharmacy) Library(Block-4)",
-              "has_subject_field": true,
+              "dealing_person": "Khushbu Sharma::30538",
               "sub_categories": [
                 "Behaviour of Staff",
                 "Library Fines/Issue & Returns/NO-Dues Clearance",
                 "Library Resources(Books/Newspapers/Journals/Magazines/e-resources/Computer center/Plagiarism Detection Software)",
                 "Library Timings/ Library Discipline /Baggage Counter"
-              ]
+              ],
+              "has_subject_field": true
             },
             {
               "name": "Library of Architecture and Design(Block-6)",
-              "has_subject_field": true,
+              "dealing_person": "Khushbu Sharma::30538",
               "sub_categories": [
                 "Behaviour of Staff",
                 "Library Fines/Issue & Returns/NO-Dues Clearance",
                 "Library Resources(Books/Newspapers/Journals/Magazines/e-resources/Computer center/Plagiarism Detection Software)",
                 "Library Timings/ Library Discipline /Baggage Counter"
-              ]
+              ],
+              "has_subject_field": true
             },
             {
               "name": "Department of Pharmaceutical Sciences Library(Block-7)",
-              "has_subject_field": true,
+              "dealing_person": "Khushbu Sharma::30538",
               "sub_categories": [
                 "Behaviour of Staff",
                 "Library Fines/Issue & Returns/NO-Dues Clearance",
                 "Library Resources(Books/Newspapers/Journals/Magazines/e-resources/Computer center/Plagiarism Detection Software)",
                 "Library Timings/ Library Discipline /Baggage Counter"
-              ]
+              ],
+              "has_subject_field": true
             },
             {
               "name": "Library of Hotel Management and Tourism(Block-15B)",
-              "has_subject_field": true,
+              "dealing_person": "Khushbu Sharma::30538",
               "sub_categories": [
                 "Behaviour of Staff",
                 "Library Fines/Issue & Returns/NO-Dues Clearance",
                 "Library Resources(Books/Newspapers/Journals/Magazines/e-resources/Computer center/Plagiarism Detection Software)",
                 "Library Timings/ Library Discipline /Baggage Counter"
-              ]
+              ],
+              "has_subject_field": true
             },
             {
               "name": "Library of Mechanical/Civil/Poly(Block-57A)",
-              "has_subject_field": true,
+              "dealing_person": "Khushbu Sharma::30538",
               "sub_categories": [
                 "Behaviour of Staff",
                 "Library Fines/Issue & Returns/NO-Dues Clearance",
                 "Library Resources(Books/Newspapers/Journals/Magazines/e-resources/Computer center/Plagiarism Detection Software)",
                 "Library Timings/ Library Discipline /Baggage Counter"
-              ]
+              ],
+              "has_subject_field": true
             },
             {
               "name": "Library of Fashion Design(Block-1)",
-              "has_subject_field": true,
+              "dealing_person": "Khushbu Sharma::30538",
               "sub_categories": [
                 "Behaviour of Staff",
                 "Library Fines/Issue & Returns/NO-Dues Clearance",
                 "Library Resources(Books/Newspapers/Journals/Magazines/e-resources/Computer center/Plagiarism Detection Software)",
                 "Library Timings/ Library Discipline /Baggage Counter"
-              ]
+              ],
+              "has_subject_field": true
             },
             {
               "name": "Library of Physical Education(Block-18)",
-              "has_subject_field": true,
+              "dealing_person": "Khushbu Sharma::30538",
               "sub_categories": [
                 "Behaviour of Staff",
                 "Library Fines/Issue & Returns/NO-Dues Clearance",
                 "Library Resources(Books/Newspapers/Journals/Magazines/e-resources/Computer center/Plagiarism Detection Software)",
                 "Library Timings/ Library Discipline /Baggage Counter"
-              ]
+              ],
+              "has_subject_field": true
             },
             {
               "name": "Library of Agriculture(Block-57A)",
-              "has_subject_field": true,
+              "dealing_person": "Khushbu Sharma::30538",
               "sub_categories": [
                 "Behaviour of Staff",
                 "Library Fines/Issue & Returns/NO-Dues Clearance",
                 "Library Resources(Books/Newspapers/Journals/Magazines/e-resources/Computer center/Plagiarism Detection Software)",
                 "Library Timings/ Library Discipline /Baggage Counter"
-              ]
+              ],
+              "has_subject_field": true
             },
             {
               "name": "School of Allied Medical Sciences Library(Block-4)",
-              "has_subject_field": true,
+              "dealing_person": "Khushbu Sharma::30538",
               "sub_categories": [
                 "Behaviour of Staff",
                 "Library Fines/Issue & Returns/NO-Dues Clearance",
                 "Library Resources(Books/Newspapers/Journals/Magazines/e-resources/Computer center/Plagiarism Detection Software)",
                 "Library Timings/ Library Discipline /Baggage Counter"
-              ]
+              ],
+              "has_subject_field": true
             }
           ]
         },
@@ -424,10 +959,11 @@
             },
             {
               "name": "Behaviour of Staff.",
-              "has_subject_field": true,
+              "dealing_person": "Khushbu Sharma::30538",
               "sub_categories": [
                 "Behaviour of Staff"
-              ]
+              ],
+              "has_subject_field": true
             },
             {
               "name": "Academic Benefit",
@@ -451,7 +987,7 @@
           "categories": [
             {
               "name": "Ph.D - Centre for Research Degree Programmes",
-              "dealing_person": "Madhuri::23525",
+              "dealing_person": "Sharda Pullabhatla::31718",
               "sub_categories": [
                 "Any Other Ph.D Queries",
                 "Behaviour of Staff",
@@ -472,7 +1008,7 @@
           "categories": [
             {
               "name": "Ph.D - Research Degree Evaluation Cell",
-              "dealing_person": "Dr. Gaganpreet Kaur Marwah::13760",
+              "dealing_person": "Sharda Pullabhatla::31718",
               "sub_categories": [
                 "Annual Seminar",
                 "Behaviour of Staff",
@@ -493,7 +1029,7 @@
           "categories": [
             {
               "name": "Career Services Policy Registration",
-              "dealing_person": "Amandeep Kaur::31856",
+              "dealing_person": "Shalini::33631",
               "sub_categories": [
                 "Career Services Policy Registration"
               ]
@@ -528,7 +1064,7 @@
             },
             {
               "name": "Exit from Placement Services",
-              "dealing_person": "Jaspreet Singh::17095",
+              "dealing_person": "Rupali::23501",
               "sub_categories": [
                 "School of AI and Emerging Technologies"
               ]
@@ -550,7 +1086,7 @@
             },
             {
               "name": "Change Of Career Pathway",
-              "dealing_person": "Jaspreet Singh::17095",
+              "dealing_person": "Rupali::23501",
               "sub_categories": [
                 "School of AI and Emerging Technologies"
               ]
@@ -615,264 +1151,262 @@
             {
               "name": "Boys Apartment",
               "dealing_person": "Mahak::30328",
-              "has_room_field": true,
-              "has_subject_field": true,
               "sub_categories": [
                 "Any other issue",
                 "Attendance/Hostel Leaves",
                 "Behaviour of Staff",
-                "Cleanliness",
+                "Cleanliness/Housekeeping",
                 "Medical issues",
                 "Mess",
                 "Security/Discipline",
                 "Washing/Ironing"
-              ]
+              ],
+              "has_room_field": true,
+              "has_subject_field": true
             },
             {
               "name": "Staff Apartment",
               "dealing_person": "Mahak::30328",
-              "has_room_field": true,
-              "has_subject_field": true,
               "sub_categories": [
                 "Any other issue",
                 "Attendance/Hostel Leaves",
                 "Behaviour of Staff",
-                "Cleanliness",
+                "Cleanliness/Housekeeping",
                 "Medical issues",
                 "Mess",
                 "Security/Discipline",
                 "Washing/Ironing"
-              ]
+              ],
+              "has_room_field": true,
+              "has_subject_field": true
             },
             {
               "name": "Boys Hostel-01",
               "dealing_person": "Mahak::30328",
-              "has_room_field": true,
-              "has_subject_field": true,
               "sub_categories": [
                 "Any other issue",
                 "Attendance/Hostel Leaves",
                 "Behaviour of Staff",
-                "Cleanliness",
+                "Cleanliness/Housekeeping",
                 "Medical issues",
                 "Mess",
                 "Security/Discipline",
                 "Washing/Ironing"
-              ]
+              ],
+              "has_room_field": true,
+              "has_subject_field": true
             },
             {
               "name": "Boys Hostel-02",
               "dealing_person": "Mahak::30328",
-              "has_room_field": true,
-              "has_subject_field": true,
               "sub_categories": [
                 "Any other issue",
                 "Attendance/Hostel Leaves",
                 "Behaviour of Staff",
-                "Cleanliness",
+                "Cleanliness/Housekeeping",
                 "Medical issues",
                 "Mess",
                 "Security/Discipline",
                 "Washing/Ironing"
-              ]
+              ],
+              "has_room_field": true,
+              "has_subject_field": true
             },
             {
               "name": "Boys Hostel-03",
               "dealing_person": "Mahak::30328",
-              "has_room_field": true,
-              "has_subject_field": true,
               "sub_categories": [
                 "Any other issue",
                 "Attendance/Hostel Leaves",
                 "Behaviour of Staff",
-                "Cleanliness",
+                "Cleanliness/Housekeeping",
                 "Medical issues",
                 "Mess",
                 "Security/Discipline",
                 "Washing/Ironing"
-              ]
+              ],
+              "has_room_field": true,
+              "has_subject_field": true
             },
             {
               "name": "Boys Hostel-04",
               "dealing_person": "Mahak::30328",
-              "has_room_field": true,
-              "has_subject_field": true,
               "sub_categories": [
                 "Any other issue",
                 "Attendance/Hostel Leaves",
                 "Behaviour of Staff",
-                "Cleanliness",
+                "Cleanliness/Housekeeping",
                 "Medical issues",
                 "Mess",
                 "Security/Discipline",
                 "Washing/Ironing"
-              ]
+              ],
+              "has_room_field": true,
+              "has_subject_field": true
             },
             {
               "name": "Boys Hostel-05",
               "dealing_person": "Mahak::30328",
-              "has_room_field": true,
-              "has_subject_field": true,
               "sub_categories": [
                 "Any other issue",
                 "Attendance/Hostel Leaves",
                 "Behaviour of Staff",
-                "Cleanliness",
+                "Cleanliness/Housekeeping",
                 "Medical issues",
                 "Mess",
                 "Security/Discipline",
                 "Washing/Ironing"
-              ]
+              ],
+              "has_room_field": true,
+              "has_subject_field": true
             },
             {
               "name": "Boys Hostel-06",
               "dealing_person": "Mahak::30328",
-              "has_room_field": true,
-              "has_subject_field": true,
               "sub_categories": [
                 "Any other issue",
                 "Attendance/Hostel Leaves",
                 "Behaviour of Staff",
-                "Cleanliness",
+                "Cleanliness/Housekeeping",
                 "Medical issues",
                 "Mess",
                 "Security/Discipline",
                 "Washing/Ironing"
-              ]
+              ],
+              "has_room_field": true,
+              "has_subject_field": true
             },
             {
               "name": "Boys Hostel-07",
               "dealing_person": "Mahak::30328",
-              "has_room_field": true,
-              "has_subject_field": true,
               "sub_categories": [
                 "Any other issue",
                 "Attendance/Hostel Leaves",
                 "Behaviour of Staff",
-                "Cleanliness",
+                "Cleanliness/Housekeeping",
                 "Medical issues",
                 "Mess",
                 "Security/Discipline",
                 "Washing/Ironing"
-              ]
+              ],
+              "has_room_field": true,
+              "has_subject_field": true
             },
             {
               "name": "Girls Hostel-07",
               "dealing_person": "Mahak::30328",
-              "has_room_field": true,
-              "has_subject_field": true,
               "sub_categories": [
                 "Any other issue",
                 "Attendance/Hostel Leaves",
                 "Behaviour of Staff",
-                "Cleanliness",
+                "Cleanliness/Housekeeping",
                 "Medical issues",
                 "Mess",
                 "Security/Discipline",
                 "Washing/Ironing"
-              ]
+              ],
+              "has_room_field": true,
+              "has_subject_field": true
             },
             {
               "name": "Girls Hostel-01",
               "dealing_person": "Mahak::30328",
-              "has_room_field": true,
-              "has_subject_field": true,
               "sub_categories": [
                 "Any other issue",
                 "Attendance/Hostel Leaves",
                 "Behaviour of Staff",
-                "Cleanliness",
+                "Cleanliness/Housekeeping",
                 "Medical issues",
                 "Mess",
                 "Security/Discipline",
                 "Washing/Ironing"
-              ]
+              ],
+              "has_room_field": true,
+              "has_subject_field": true
             },
             {
               "name": "Girls Hostel-02",
               "dealing_person": "Mahak::30328",
-              "has_room_field": true,
-              "has_subject_field": true,
               "sub_categories": [
                 "Any other issue",
                 "Attendance/Hostel Leaves",
                 "Behaviour of Staff",
-                "Cleanliness",
+                "Cleanliness/Housekeeping",
                 "Medical issues",
                 "Mess",
                 "Security/Discipline",
                 "Washing/Ironing"
-              ]
+              ],
+              "has_room_field": true,
+              "has_subject_field": true
             },
             {
               "name": "Girls Hostel-03",
               "dealing_person": "Mahak::30328",
-              "has_room_field": true,
-              "has_subject_field": true,
               "sub_categories": [
                 "Any other issue",
                 "Attendance/Hostel Leaves",
                 "Behaviour of Staff",
-                "Cleanliness",
+                "Cleanliness/Housekeeping",
                 "Medical issues",
                 "Mess",
                 "Security/Discipline",
                 "Washing/Ironing"
-              ]
+              ],
+              "has_room_field": true,
+              "has_subject_field": true
             },
             {
               "name": "Girls Hostel-04",
               "dealing_person": "Mahak::30328",
-              "has_room_field": true,
-              "has_subject_field": true,
               "sub_categories": [
                 "Any other issue",
                 "Attendance/Hostel Leaves",
                 "Behaviour of Staff",
-                "Cleanliness",
+                "Cleanliness/Housekeeping",
                 "Medical issues",
                 "Mess",
                 "Security/Discipline",
                 "Washing/Ironing"
-              ]
+              ],
+              "has_room_field": true,
+              "has_subject_field": true
             },
             {
               "name": "Girls Hostel-05",
               "dealing_person": "Mahak::30328",
-              "has_room_field": true,
-              "has_subject_field": true,
               "sub_categories": [
                 "Any other issue",
                 "Attendance/Hostel Leaves",
                 "Behaviour of Staff",
-                "Cleanliness",
+                "Cleanliness/Housekeeping",
                 "Medical issues",
                 "Mess",
                 "Security/Discipline",
                 "Washing/Ironing"
-              ]
+              ],
+              "has_room_field": true,
+              "has_subject_field": true
             },
             {
               "name": "Girls Hostel-06",
               "dealing_person": "Mahak::30328",
-              "has_room_field": true,
-              "has_subject_field": true,
               "sub_categories": [
                 "Any other issue",
                 "Attendance/Hostel Leaves",
                 "Behaviour of Staff",
-                "Cleanliness",
+                "Cleanliness/Housekeeping",
                 "Medical issues",
                 "Mess",
                 "Security/Discipline",
                 "Washing/Ironing"
-              ]
+              ],
+              "has_room_field": true,
+              "has_subject_field": true
             },
             {
               "name": "Residential Services (Hostel Allotment/Transfer)",
               "dealing_person": "Mahak::30328",
-              "has_room_field": true,
-              "has_subject_field": true,
               "sub_categories": [
                 "Any other issue",
                 "Behaviour of Staff",
@@ -880,7 +1414,9 @@
                 "Hostel Allotment",
                 "Hostel Transfer",
                 "Residential Fee Related issues"
-              ]
+              ],
+              "has_room_field": true,
+              "has_subject_field": true
             },
             {
               "name": "B.H-5 C",
@@ -891,7 +1427,7 @@
                 "Any other issue",
                 "Attendance/Hostel Leaves",
                 "Behaviour of Staff",
-                "Cleanliness",
+                "Cleanliness/Housekeeping",
                 "Medical issues",
                 "Mess",
                 "Security/Discipline",
@@ -901,82 +1437,82 @@
             {
               "name": "Girls Studios-12",
               "dealing_person": "Mahak::30328",
-              "has_room_field": true,
-              "has_subject_field": true,
               "sub_categories": [
                 "Any other issue",
                 "Attendance/Hostel Leaves",
                 "Behaviour of Staff",
-                "Cleanliness",
+                "Cleanliness/Housekeeping",
                 "Medical issues",
                 "Mess",
                 "Security/Discipline",
                 "Washing/Ironing"
-              ]
+              ],
+              "has_room_field": true,
+              "has_subject_field": true
             },
             {
               "name": "Girls Studios 11",
               "dealing_person": "Mahak::30328",
-              "has_room_field": true,
-              "has_subject_field": true,
               "sub_categories": [
                 "Any other issue",
                 "Attendance/Hostel Leaves",
                 "Behaviour of Staff",
-                "Cleanliness",
+                "Cleanliness/Housekeeping",
                 "Medical issues",
                 "Mess",
                 "Security/Discipline",
                 "Washing/Ironing"
-              ]
+              ],
+              "has_room_field": true,
+              "has_subject_field": true
             },
             {
               "name": "Boys Studios 11",
               "dealing_person": "Mahak::30328",
-              "has_room_field": true,
-              "has_subject_field": true,
               "sub_categories": [
                 "Any other issue",
                 "Attendance/Hostel Leaves",
                 "Behaviour of Staff",
-                "Cleanliness",
+                "Cleanliness/Housekeeping",
                 "Medical issues",
                 "Mess",
                 "Security/Discipline",
                 "Washing/Ironing"
-              ]
+              ],
+              "has_room_field": true,
+              "has_subject_field": true
             },
             {
               "name": "Boys Studios 12",
               "dealing_person": "Mahak::30328",
-              "has_room_field": true,
-              "has_subject_field": true,
               "sub_categories": [
                 "Any other issue",
                 "Attendance/Hostel Leaves",
                 "Behaviour of Staff",
-                "Cleanliness",
+                "Cleanliness/Housekeeping",
                 "Medical issues",
                 "Mess",
                 "Security/Discipline",
                 "Washing/Ironing"
-              ]
+              ],
+              "has_room_field": true,
+              "has_subject_field": true
             },
             {
               "name": "Boys Studios 13",
               "dealing_person": "Mahak::30328",
-              "has_room_field": true,
-              "has_subject_field": true,
               "sub_categories": [
                 "Any other issue",
                 "Attendance/Hostel Leaves",
                 "Behaviour of Staff",
-                "Cleanliness",
+                "Cleanliness/Housekeeping",
                 "Medical issues",
                 "Mess",
                 "Security/Discipline",
                 "Washing/Ironing"
-              ]
+              ],
+              "has_room_field": true,
+              "has_subject_field": true
             }
           ]
         },
@@ -986,7 +1522,6 @@
             {
               "name": "Sector-1 (Building 1 to 12 And 18 to 23)",
               "dealing_person": "Mahak::30328",
-              "has_subject_field": true,
               "sub_categories": [
                 "Any other issue",
                 "Behaviour of Staff",
@@ -996,12 +1531,12 @@
                 "Misconduct",
                 "Receiving threatening Calls/Emails",
                 "Theft"
-              ]
+              ],
+              "has_subject_field": true
             },
             {
               "name": "Sector- 2 (Building 13 to 16 And 25 to 39)",
               "dealing_person": "Mahak::30328",
-              "has_subject_field": true,
               "sub_categories": [
                 "Any other issue",
                 "Behaviour of Staff",
@@ -1011,12 +1546,12 @@
                 "Misconduct",
                 "Receiving threatening Calls/Emails",
                 "Theft"
-              ]
+              ],
+              "has_subject_field": true
             },
             {
               "name": "Sector- 3 (Building 40 to 51)",
               "dealing_person": "Mahak::30328",
-              "has_subject_field": true,
               "sub_categories": [
                 "Any other issue",
                 "Behaviour of Staff",
@@ -1026,12 +1561,12 @@
                 "Misconduct",
                 "Receiving threatening Calls/Emails",
                 "Theft"
-              ]
+              ],
+              "has_subject_field": true
             },
             {
               "name": "Sector- 4 (Building 52 to 58)",
               "dealing_person": "Mahak::30328",
-              "has_subject_field": true,
               "sub_categories": [
                 "Any other issue",
                 "Behaviour of Staff",
@@ -1041,7 +1576,8 @@
                 "Misconduct",
                 "Receiving threatening Calls/Emails",
                 "Theft"
-              ]
+              ],
+              "has_subject_field": true
             }
           ]
         },
@@ -1051,10 +1587,10 @@
             {
               "name": "Behaviour of Staff",
               "dealing_person": "Khushbu Sharma::30538",
-              "has_subject_field": true,
               "sub_categories": [
                 "Behaviour of Staff"
-              ]
+              ],
+              "has_subject_field": true
             },
             {
               "name": "Academic Support",
@@ -1067,14 +1603,14 @@
             },
             {
               "name": "Mentorship",
-              "dealing_person": "Dr. Riddima Singh::33164",
+              "dealing_person": "Madhvi::35424",
               "sub_categories": [
                 "Mentorship"
               ]
             },
             {
               "name": "Counselling and Happiness",
-              "dealing_person": "Dr. Riddima Singh::33164",
+              "dealing_person": "Madhvi::35424",
               "sub_categories": [
                 "Counselling and Happiness",
                 "Positive Counseling Cell",
@@ -1083,7 +1619,7 @@
             },
             {
               "name": "Concern related to pending registration",
-              "dealing_person": "Sahil Uttam::19174",
+              "dealing_person": "Rajinder Kaur::33474",
               "sub_categories": [
                 "Concern related to pending registration"
               ]
@@ -1095,7 +1631,7 @@
           "categories": [
             {
               "name": "Transport Services",
-              "dealing_person": "Sahil Uttam::19174",
+              "dealing_person": "Rajinder Kaur::33474",
               "sub_categories": [
                 "Behaviour of Staff",
                 "Pick Up Point/Bus Stop",
@@ -1106,21 +1642,21 @@
             },
             {
               "name": "House Keeping",
-              "dealing_person": "Sahil Uttam::19174",
-              "has_location_fields": true,
-              "has_room_field": true,
-              "has_subject_field": true,
+              "dealing_person": "Rajinder Kaur::33474",
               "sub_categories": [
                 "Behaviour of Staff",
-                "Cleanliness",
+                "Cleanliness/Housekeeping",
                 "Pest Control"
-              ]
+              ],
+              "has_location_fields": true,
+              "has_room_field": true,
+              "has_subject_field": true
             },
             {
               "name": "Vendor and Contractor Management",
-              "dealing_person": "Sahil Uttam::19174",
+              "dealing_person": "Rajinder Kaur::33474",
               "sub_categories": [
-                "Amusements Shops - Q Lounge ,Bowling Ally, Shooting Range",
+                "Amusements Shops – Q Lounge ,Bowling Ally, Shooting Range",
                 "Banks and ATMs",
                 "Behaviour of Staff",
                 "Food Kiosk",
@@ -1135,7 +1671,7 @@
             },
             {
               "name": "Health Services",
-              "dealing_person": "Sahil Uttam::19174",
+              "dealing_person": "Rajinder Kaur::33474",
               "sub_categories": [
                 "Ambulance Services",
                 "Any other issue",
@@ -1146,7 +1682,7 @@
             },
             {
               "name": "Alumni Cell",
-              "dealing_person": "Sahil Uttam::19174",
+              "dealing_person": "Rajinder Kaur::33474",
               "sub_categories": [
                 "Alumni Related Query",
                 "Behaviour of Staff"
@@ -1159,7 +1695,7 @@
           "categories": [
             {
               "name": "Community Service Cell",
-              "dealing_person": "Sahil Uttam::19174",
+              "dealing_person": "Rajinder Kaur::33474",
               "sub_categories": [
                 "Behaviour of Staff",
                 "NCC",
@@ -1168,10 +1704,10 @@
             },
             {
               "name": "Department of Cultural Affairs",
-              "dealing_person": "Sahil Uttam::19174",
+              "dealing_person": "Rajinder Kaur::33474",
               "sub_categories": [
                 "Behaviour of Staff",
-                "Cultural clubs related queries (e.g Music, Dance, Threatre,Fine Arts & Literary)",
+                "Cultural clubs related queries (e.g Music, Dance, Theatre,Fine Arts & Literary)",
                 "Cultural Performances/Activities",
                 "Events Certificates (Spectra/ One India/One World etc)",
                 "General Queries"
@@ -1179,7 +1715,7 @@
             },
             {
               "name": "Department of Sports",
-              "dealing_person": "Sahil Uttam::19174",
+              "dealing_person": "Rajinder Kaur::33474",
               "sub_categories": [
                 "Availability of Coaches",
                 "Behaviour of Staff",
@@ -1191,7 +1727,7 @@
             },
             {
               "name": "Student Entrepreneurship Cell",
-              "dealing_person": "Sahil Uttam::19174",
+              "dealing_person": "Rajinder Kaur::33474",
               "sub_categories": [
                 "Behaviour of Staff",
                 "Entrepreneurship Projects"
@@ -1199,7 +1735,7 @@
             },
             {
               "name": "Student Organization Cell",
-              "dealing_person": "Sahil Uttam::19174",
+              "dealing_person": "Rajinder Kaur::33474",
               "sub_categories": [
                 "Behaviour of Staff",
                 "General Queries",
@@ -1209,7 +1745,7 @@
             },
             {
               "name": "Y-TV Cell",
-              "dealing_person": "Sahil Uttam::19174",
+              "dealing_person": "Rajinder Kaur::33474",
               "sub_categories": [
                 "Behaviour of Staff",
                 "Y- TV Video Packages"
@@ -1217,19 +1753,19 @@
             },
             {
               "name": "Department of Youth Capital",
-              "dealing_person": "Sahil Uttam::19174",
+              "dealing_person": "Rajinder Kaur::33474",
               "sub_categories": [
                 "Behaviour of Staff",
                 "Concoction",
                 "Magnitude",
                 "Off Campus Participation - Duty Leave",
                 "Off Campus Participation - Reimbursements",
-                "Youth Vibe - LPU Global Youth Fest"
+                "Youth Vibe – LPU Global Youth Fest"
               ]
             },
             {
               "name": "Student Entertainment And Event Management Cell",
-              "dealing_person": "Sahil Uttam::19174",
+              "dealing_person": "Rajinder Kaur::33474",
               "sub_categories": [
                 "Behaviour of Staff",
                 "Event Duty Leave & Certificates",
@@ -1239,7 +1775,7 @@
             },
             {
               "name": "Student Reserch And Project Cell",
-              "dealing_person": "Sahil Uttam::19174",
+              "dealing_person": "Rajinder Kaur::33474",
               "sub_categories": [
                 "Behaviour of Staff",
                 "Duty Leaves and reimbursement",
@@ -1258,10 +1794,10 @@
             {
               "name": "Uniform",
               "dealing_person": "Deepak Kumar Sharma::13703",
-              "has_subject_field": true,
               "sub_categories": [
                 "Uniform."
-              ]
+              ],
+              "has_subject_field": true
             }
           ]
         }

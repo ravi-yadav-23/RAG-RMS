@@ -264,3 +264,25 @@ class NoticeMatchRequest(BaseModel):
     description: str = Field(default="", max_length=4000)
 
 
+class NoticeEventRequest(BaseModel):
+    """Anonymous notice engagement event from the student page."""
+    event:  Literal["shown", "resolved", "dismissed", "filed_anyway"]
+    source: Literal["banner", "answer", "department"] = "banner"
+
+
+class AiTestQueryRequest(BaseModel):
+    """Admin AI test console: run a sample student request through the RMS check."""
+    subject:     str = Field(..., min_length=3, max_length=200)
+    description: str = Field(default="", max_length=2000)
+
+
+class NoticeTestMatchRequest(BaseModel):
+    """Admin: how would a sample student message match this (possibly unsaved) notice?"""
+    query:    str = Field(..., min_length=3, max_length=2000)
+    title:    str = Field(default="", max_length=300)
+    summary:  str = Field(default="", max_length=600)
+    content:  str = Field(default="", max_length=6000)
+    keywords: Optional[list[str]] = Field(default=None, max_length=20)
+    notice_id: Optional[str] = Field(default=None, max_length=80)
+
+

@@ -14,6 +14,7 @@ This is Stage 2. It does NOT touch Stage 1 chat routes, RAG, or ChromaDB.
 
 import asyncio
 import logging
+import time
 from pathlib import Path
 from typing import Optional
 
@@ -21,12 +22,11 @@ from fastapi import APIRouter, HTTPException, Request, Query
 from pydantic import BaseModel, Field
 
 from rag.classifier import classify_and_answer, get_full_taxonomy
-from rag.notice_matcher import match_notices, AI_MIN_SCORE
-from api.notices import get_live_notices
 from api.limiter import limiter
 from api.models import AutoResolveRequest, AutoResolveResponse, AutoResolveRecord
 from api.analytics import (
     log_deflection_event,
+    log_preflight_event,
     save_auto_resolved_record,
     get_auto_resolved_records,
     get_auto_resolved_by_id,
@@ -67,7 +67,15 @@ class PreflightResponse(BaseModel):
     confidence: str          # "high" | "medium" | "low"
     category: CategorySuggestion
     deflected: bool = False  # True when student clicks Satisfied (set by frontend)
-    notice: Optional[dict] = None  # Live campus notice the AI judged directly relevant (if any)
+    # Documents the answer is based on — only ones actually retrieved for this query.
+    # Empty = ungrounded. (Campus notices are shown while the student types, via
+    # POST /api/notices/match — word matching, no AI cost — not on this answer.)
+    sources: list[str] = []
+    # True when the AI could not map the issue to exactly one RMS category/sub-category
+    # (or failed): the unmatched fields are empty and the student must choose them.
+    needs_manual_selection: bool = False
+    # True when the academic-integrity / injection filter refused to answer.
+    blocked: bool = False
 
     model_config = {"json_schema_extra": {"example": {
         "answer": "Duty leaves are typically updated within 3-5 working days after the event coordinator submits attendance logs.",
@@ -90,6 +98,10 @@ class DeflectionRequest(BaseModel):
     category: str = Field(default="", description="Mapped category")
     confidence: str = Field(default="high", description="Confidence level")
     deflected: bool = Field(..., description="True if student marked satisfied/resolved, False if RMS ticket filed")
+    # Set when the student prepares an RMS request: [master, category, sub-category]
+    # the AI suggested, and the one the student finally chose (routing accuracy).
+    ai_path: Optional[list[str]] = Field(default=None, max_length=3)
+    final_path: Optional[list[str]] = Field(default=None, max_length=3)
 
 
 class DeflectionResponse(BaseModel):
@@ -115,40 +127,38 @@ async def rms_preflight(request: Request, body: PreflightRequest):
         len(body.description),
     )
 
-    # Candidate notices: looser threshold than the typing banner, because the AI
-    # makes the final relevance call. Safety reports get no candidates.
-    candidates = match_notices(
-        f"{body.subject} {body.description}",
-        get_live_notices(),
-        min_score=AI_MIN_SCORE,
-        limit=2,
-    )
-
+    started = time.perf_counter()
     try:
         # Run the CPU-bound Gemini call in a thread (same pattern as Stage 1 chat)
         result = await asyncio.to_thread(
             classify_and_answer,
             body.subject,
             body.description,
-            candidates,
         )
     except Exception as e:
         logger.error("[PREFLIGHT] Unexpected error: %s", e)
-        raise HTTPException(status_code=500, detail=f"Classification failed: {e}")
+        raise HTTPException(status_code=500, detail="Policy check failed. Please fill in the RMS form directly.")
 
     cat = result.get("category", {})
-    used_notice = next((n for n in candidates if n.get("id") == result.get("notice_id")), None)
-    logger.info(
-        "[PREFLIGHT] notice candidates=%s | AI used=%s",
-        [n.get("id") for n in candidates],
-        used_notice.get("id") if used_notice else None,
+
+    # Analytics: the RMS form is the main flow, so every check is logged
+    # (knowledge gaps, confidence, suggested department).
+    log_preflight_event(
+        subject=body.subject,
+        description=body.description,
+        confidence=result.get("confidence", "low"),
+        sources=list(result.get("sources") or []),
+        category_path=" > ".join(x for x in (cat.get("master_category"), cat.get("category"), cat.get("sub_category")) if x),
+        needs_manual_selection=bool(cat.get("needs_manual_selection", False)),
+        blocked=bool(result.get("blocked", False)),
+        response_time_ms=(time.perf_counter() - started) * 1000,
     )
 
     return PreflightResponse(
         answer=result.get("answer", "Unable to process your query. Please fill in the form below."),
         confidence=result.get("confidence", "low"),
         category=CategorySuggestion(
-            category_type=cat.get("category_type", "Academic and Administrative Issues"),
+            category_type=cat.get("category_type", ""),
             master_category=cat.get("master_category", ""),
             category=cat.get("category", ""),
             sub_category=cat.get("sub_category", ""),
@@ -157,7 +167,9 @@ async def rms_preflight(request: Request, body: PreflightRequest):
             reasoning=cat.get("reasoning", ""),
         ),
         deflected=False,
-        notice=used_notice,
+        sources=list(result.get("sources") or []),
+        needs_manual_selection=bool(cat.get("needs_manual_selection", False)),
+        blocked=bool(result.get("blocked", False)),
     )
 
 
@@ -174,6 +186,8 @@ async def record_deflection(body: DeflectionRequest):
         category=body.category,
         confidence=body.confidence,
         deflected=body.deflected,
+        ai_path=body.ai_path,
+        final_path=body.final_path,
     )
     return DeflectionResponse(status="recorded", deflected=body.deflected)
 

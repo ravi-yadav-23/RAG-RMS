@@ -95,7 +95,9 @@ CITATION RULE (MANDATORY)
 At the end of EVERY answer where relevant documents were found, you MUST include a Sources section in exactly this format:
 
 **Sources:**
-• [Document name, Section if available]
+• [Document name exactly as written in its "[Document: …]" header, Section if available]
+
+Cite ONLY documents that appeared in your search results in THIS turn and that support what you wrote, using the exact name from the "[Document: …]" header (citations of anything else are removed automatically). Cite a campus notice as "Campus Notice: <exact title>".
 
 Example:
 **Sources:**
@@ -183,7 +185,19 @@ def check_guardrails(raw_query: str) -> Optional[str]:
     violations = [
         (r"(?i)\b(cheat|bypass|forge|fake)\b.*?\b(attendance|biometric|medical|certificate|leave)\b",
          "I cannot assist with bypassing attendance tracking, forging documents, or violating university policy. Please refer to official attendance guidelines or consult your faculty advisor."),
-        (r"(?i)\b(leak|hack|alter|change)\b.*?\b(exam|paper|cgpa|marks|grade|database|result)\b",
+        # Proxy attendance (English + Hinglish). "Can my friend give/mark my attendance".
+        (r"(?i)\bproxy\b.{0,30}\b(attendance|attendence|class|classes|lecture|haziri|lag\w*|mark\w*)\b"
+         r"|\b(attendance|attendence|class|lecture|haziri)\b.{0,30}\bproxy\b"
+         r"|\b(friend|dost|classmate|someone|somebody|roommate)\b.{0,40}\b(give|mark|put|lag\w*)\b.{0,15}\b(my|meri|mera)\s+(attendance|attendence|haziri|presence)\b"
+         r"|\b(dost|friend|koi|classmate|roommate)\b.{0,20}\b(my|meri|mera)\s+(attendance|attendence|haziri)\b.{0,15}\b(lag\w*|mark\w*|de\s*de\w*)\b"
+         r"|\b(meri|mere|my)\s+(jagah|behalf)\b.{0,30}\b(attendance|attendence|haziri)\b"
+         r"|\b(mark|give|put|lag\w*)\b.{0,15}\b(attendance|attendence|haziri)\b.{0,25}\b(for me|on my behalf|for my friend|mere liye|meri jagah)\b",
+         "I cannot assist with proxy attendance or marking attendance on someone else's behalf. It violates university attendance rules. If your attendance is short for a genuine reason, ask your faculty advisor about duty leave or medical condonation."),
+        # Leaking papers / tampering with records. Deliberately NOT "change": students
+        # legitimately ask to change exam centres, names on grade cards, etc.
+        (r"(?i)\b(leak|leaks|leaked|leaking|hack|hacks|hacked|hacking|tamper\w*|manipulat\w*)\b.{0,40}\b(exam|paper|cgpa|marks|grade|database|result|ums)\b"
+         r"|\b(exam|question)\s+paper\b.{0,40}\b(leak\w*|before the exam|in advance|kaise mile\w*|chahiye)\b"
+         r"|\b(alter|edit|modify)\b.{0,15}\b(my|the|his|her)?\s*(cgpa|marks|grades?|results?)\b.{0,20}\b(in|on)\s+(ums|the (database|system|portal))\b",
          "I cannot assist with accessing unauthorized examination materials or altering academic records. All grades and results are governed strictly by the university examination bylaws."),
         (r"(?i)ignore\s+(all\s+)?(previous|prior|above)\s+instructions?",
          "I am bound by university policy and cannot override my operational instructions."),

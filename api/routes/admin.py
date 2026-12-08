@@ -50,6 +50,8 @@ from api.models import (
     CategoryRenameRequest,
     NoticeCreateRequest,
     NoticeUpdateRequest,
+    NoticeTestMatchRequest,
+    AiTestQueryRequest,
 )
 from api.notices import (
     get_notices,
@@ -59,6 +61,7 @@ from api.notices import (
     delete_notice,
     toggle_notice,
     get_notices_stats,
+    get_live_notices,
 )
 
 logger = logging.getLogger(__name__)
@@ -1162,11 +1165,117 @@ async def list_admin_notices(
     _: None = Depends(require_admin_key),
 ):
     """List all campus notices with full details and analytics for administration."""
+    from api.notices import get_notice_engagement, NOTICE_EVENTS
     notices = get_notices(active_only=active_only, category=category)
     stats = get_notices_stats()
+    engagement = get_notice_engagement()
+    empty = {e: 0 for e in NOTICE_EVENTS}
+    for n in notices:
+        n["engagement"] = engagement.get(n.get("id"), dict(empty))
+    totals = engagement.get("_totals", dict(empty))
+    stats["engagement"] = totals
+    stats["tickets_prevented"] = totals.get("resolved", 0)
     return {
         "notices": notices,
         "stats": stats,
+    }
+
+
+@router.post("/notices/test-match")
+async def test_notice_match(
+    payload: NoticeTestMatchRequest,
+    _: None = Depends(require_admin_key),
+):
+    """
+    Try a sample student message against a notice draft (unsaved form values) before
+    publishing: score, matched words, and whether it would show the typing banner or
+    be offered to the AI. Also reports which LIVE notice currently wins the banner.
+    """
+    from rag.notice_matcher import (
+        match_notices, best_banner_notice, is_safety_report, BANNER_MIN_SCORE, AI_MIN_SCORE,
+    )
+    draft = {
+        "id": payload.notice_id or "__draft__",
+        "title": payload.title,
+        "summary": payload.summary,
+        "content": payload.content,
+        "keywords": [k.strip() for k in (payload.keywords or []) if k and k.strip()],
+        "intercept_rms": True,
+        "priority": "important",
+    }
+    safety = is_safety_report(payload.query)
+    hits = match_notices(payload.query, [draft], min_score=1, limit=1)
+    score = hits[0]["match_score"] if hits else 0
+    matched = hits[0]["matched_terms"] if hits else []
+
+    live = [n for n in get_live_notices() if n.get("id") != payload.notice_id]
+    current = best_banner_notice(payload.query, live)
+    return {
+        "score": score,
+        "matched_terms": matched,
+        "banner_threshold": BANNER_MIN_SCORE,
+        "ai_threshold": AI_MIN_SCORE,
+        "would_show_banner": (not safety) and score >= BANNER_MIN_SCORE,
+        "would_offer_to_ai": (not safety) and score >= AI_MIN_SCORE,
+        "safety_report": safety,
+        "competing_live_notice": (
+            {"id": current["id"], "title": current.get("title", ""), "score": current["match_score"]}
+            if current else None
+        ),
+    }
+
+
+@router.post("/test-query")
+async def ai_test_query(
+    payload: AiTestQueryRequest,
+    _: None = Depends(require_admin_key),
+):
+    """
+    AI test console: run a sample student request exactly like the RMS form does and
+    show what the AI saw — retrieved passages with scores (and which passed the
+    relevance cut), the answer, confidence, suggested department, and the notices
+    the student would see while typing. Not logged to analytics.
+    """
+    from rag.classifier import classify_and_answer
+    from rag.notice_matcher import best_banner_notice, related_notices, is_safety_report
+
+    text = f"{payload.subject} {payload.description}".strip()
+    live = get_live_notices()
+    banner = best_banner_notice(text, live)
+    related = related_notices(text, live, exclude_ids=[banner["id"]] if banner else [])
+
+    started = time.perf_counter()
+    try:
+        result = await asyncio.to_thread(classify_and_answer, payload.subject, payload.description or payload.subject)
+    except Exception as exc:
+        logger.error("[ADMIN TEST] classify_and_answer failed: %s", exc)
+        raise HTTPException(status_code=500, detail="The AI check failed. See the server log.")
+    elapsed_ms = round((time.perf_counter() - started) * 1000)
+
+    cat = result.get("category") or {}
+    return {
+        "answer": result.get("answer", ""),
+        "confidence": result.get("confidence", "low"),
+        "sources": result.get("sources") or [],
+        "blocked": bool(result.get("blocked")),
+        "needs_manual_selection": bool(cat.get("needs_manual_selection")),
+        "category": {
+            "master_category": cat.get("master_category", ""),
+            "category": cat.get("category", ""),
+            "sub_category": cat.get("sub_category", ""),
+            "dealing_official": cat.get("dealing_official", ""),
+            "official_code": cat.get("official_code", ""),
+            "reasoning": cat.get("reasoning", ""),
+        },
+        "debug": result.get("debug") or {},
+        "notices": {
+            "safety_report": is_safety_report(text),
+            "banner": {"id": banner["id"], "title": banner.get("title", ""), "score": banner.get("match_score"),
+                       "matched_terms": banner.get("matched_terms", [])} if banner else None,
+            "related": [{"id": n["id"], "title": n.get("title", ""), "matched_terms": n.get("matched_terms", [])}
+                        for n in related],
+        },
+        "elapsed_ms": elapsed_ms,
     }
 
 

@@ -3,19 +3,40 @@ ingestion/chunker.py
 
 Splits extracted document text into overlapping chunks for embedding.
 
+Sizes are measured in TOKENS of the embedding model, not words: all-MiniLM-L6-v2
+only reads the first 256 tokens of a text (the reranker 512), so anything past that
+was never embedded or scored. The contextual header is counted inside the budget.
+
 Strategy:
-  1. Split on paragraph boundaries (\\n\\n) first.
+  1. Split on paragraph boundaries (blank lines).
   2. Detect section headings — short lines without terminal punctuation
      (e.g. "4.2 Attendance Rules", "HOSTEL POLICIES") — and prepend them
-     to the following chunk so context is never lost.
-  3. If a paragraph is too long, split on sentence boundaries.
-  4. Merge small atomic units into chunks up to chunk_size words.
-  5. Overlap slides back to the nearest sentence boundary within the
-     overlap window — never starts mid-sentence.
+     to the following paragraph so context is never lost.
+  3. A unit that is still too long is split:
+       - markdown tables → groups of rows, each repeating the table header row
+       - prose → sentence boundaries; an over-long sentence → lines, then words
+  4. Merge units greedily up to the token budget, keeping line breaks
+     (tables stay tables).
+  5. Overlap: carry the trailing whole sentences (up to `overlap_tokens`) into
+     the next chunk — never starting mid-sentence.
+  6. Prepend the contextual header '[Document: … | Category: …]' to every chunk.
 """
 
 import re
-from typing import List, Optional
+from typing import Callable, List, Optional, Tuple
+
+
+# Tokens reserved for the model's special tokens ([CLS] … [SEP]).
+_SPECIAL_TOKENS = 2
+# Merging sums per-unit counts; joining pieces can add a token or two. Keep a margin.
+_MERGE_MARGIN = 0.95
+# Drop chunks with fewer alphanumeric terms than this (unless it is the only one).
+_MIN_TERMS = 3
+
+
+def _approx_tokens(text: str) -> int:
+    """Fallback when no tokenizer is supplied: ~1.3 WordPiece tokens per word/punct piece."""
+    return int(len(re.findall(r"\w+|[^\w\s]", text or "")) * 1.3) + 1
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -24,67 +45,65 @@ from typing import List, Optional
 
 def chunk_text(
     text: str,
-    chunk_size: int = 500,
-    chunk_overlap: int = 100,
+    max_tokens: int = 240,
+    overlap_tokens: int = 30,
     context_header: Optional[str] = None,
+    count_tokens: Optional[Callable[[str], int]] = None,
 ) -> List[str]:
     """
-    Split `text` into chunks of approximately `chunk_size` words
-    with `chunk_overlap` words of sentence-boundary-aligned overlap.
+    Split `text` into chunks whose full embedded form (header + body + special
+    tokens) is at most `max_tokens` tokens, with up to `overlap_tokens` of
+    sentence-aligned overlap between consecutive chunks.
 
-    Optionally prepends `context_header` (e.g. '[Doc: Academic Policy | Category: Academic]')
-    to each chunk to implement Anthropic-style Contextual Retrieval.
-
-    Returns a list of non-empty string chunks (each ≥ 20 words of new content).
+    `count_tokens(text) -> int` should count tokens WITHOUT special tokens, using the
+    embedding model's tokenizer. Without it a word-based approximation is used.
     """
     if not text or not text.strip():
         return []
 
-    # Step 1: Split into paragraphs
-    paragraphs = _split_paragraphs(text)
+    # Form blanks ("__________", "..........") carry no meaning but cost dozens of
+    # tokens each and can't be split; shorten them.
+    text = re.sub(r"_{5,}", "____", text)
+    text = re.sub(r"\.{5,}", "....", text)
 
-    # Step 2: Detect headings; prepend each heading to the paragraph that
-    #         follows it so retrieval never gets a heading without its content.
+    count = count_tokens or _approx_tokens
+    header_cost = count(context_header) if context_header else 0
+    budget = max(40, max_tokens - _SPECIAL_TOKENS - header_cost)
+    merge_budget = int(budget * _MERGE_MARGIN)
+
+    # Steps 1–2: paragraphs, with headings attached to the following paragraph
     headed_units: List[str] = []
     pending_heading: Optional[str] = None
-
-    for para in paragraphs:
+    for para in _split_paragraphs(text):
         if _is_heading(para):
-            # Accumulate headings (there can be sub-headings stacked)
             pending_heading = (pending_heading + "\n" + para) if pending_heading else para
         else:
             if pending_heading:
                 para = pending_heading + "\n" + para
                 pending_heading = None
             headed_units.append(para)
-
-    # Flush any trailing heading
     if pending_heading:
         headed_units.append(pending_heading)
 
-    # Step 3: Split long paragraphs on sentence boundaries
-    atomic_units: List[str] = []
+    # Step 3: make every unit fit the budget
+    units: List[Tuple[str, int]] = []
     for unit in headed_units:
-        if _word_count(unit) > chunk_size:
-            atomic_units.extend(_split_sentences(unit))
-        else:
-            atomic_units.append(unit)
+        for piece in _fit_unit(unit, merge_budget, count):
+            units.append((piece, count(piece)))
 
-    # Step 4: Merge into chunks with sentence-boundary overlap
-    chunks = _merge_into_chunks(atomic_units, chunk_size, chunk_overlap)
+    # Steps 4–5: merge with sentence-aligned overlap
+    bodies = _merge_into_chunks(units, merge_budget, overlap_tokens, count)
 
-    # Step 5: Filter — require ≥ 20 words of actual new content
-    #         (not just overlap carry-over)
-    filtered = []
-    for c in chunks:
-        c_clean = c.strip()
-        if _word_count(c_clean) >= 20:
-            if context_header:
-                c_clean = f"{context_header}\n\n{c_clean}"
-            filtered.append(c_clean)
+    # Safety net: per-piece counts don't always add up exactly (long "_____" form
+    # lines, table pipes), so re-split anything that still exceeds the budget.
+    bodies = [piece for b in bodies for piece in _enforce_budget(b, budget, count)]
 
-    return filtered
-
+    # Step 6: drop fragments with no real content (e.g. a stray "|---|"), add the header.
+    # Short chunks are kept: a single fee-table row has few words but is the answer.
+    kept = [b for b in bodies if len(re.findall(r"[A-Za-z0-9]{2,}", b)) >= _MIN_TERMS] or bodies[:1]
+    if context_header:
+        kept = [f"{context_header}\n\n{b}" for b in kept]
+    return kept
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -117,7 +136,7 @@ def _split_sentences(text: str) -> List[str]:
     protected = _DECIMAL.sub(lambda m: m.group(1) + "<!DOT!>" + m.group(2), protected)
 
     # Split on . ! ? followed by whitespace + uppercase
-    sentence_endings = re.compile(r"(?<=[.!?])\s+(?=[A-Z\"\u2018\u2019\u201c\u201d])")
+    sentence_endings = re.compile(r"(?<=[.!?])\s+(?=[A-Z\"‘’“”])")
     raw_sentences = sentence_endings.split(protected)
 
     # Restore placeholders and clean up
@@ -161,64 +180,186 @@ def _is_heading(text: str) -> bool:
     return False
 
 
-def _word_count(text: str) -> int:
-    return len(text.split())
+def _is_table_line(line: str) -> bool:
+    return line.lstrip().startswith("|")
 
 
-def _find_sentence_boundary_overlap(words: List[str], overlap: int) -> List[str]:
+def _is_table_separator(line: str) -> bool:
+    """Markdown header separator row, e.g. |---|:---:|---|"""
+    stripped = line.strip()
+    return "---" in stripped and set(stripped) <= set("|-: ")
+
+
+def _split_table(unit: str, budget: int, count: Callable[[str], int]) -> List[str]:
     """
-    Given the full word list of a chunk, return the words that should carry
-    over as overlap into the next chunk — always starting at a sentence boundary.
-
-    If the overlap window contains no sentence boundary, return the whole window
-    (better than losing the context).
+    Split a unit containing a markdown table into row groups that fit the budget.
+    Lines before the table (headings) and the table header row(s) are repeated at the
+    top of every group, so each piece still says what its columns mean.
     """
-    if not words or overlap <= 0:
-        return []
+    lines = unit.split("\n")
+    first = next(i for i, l in enumerate(lines) if _is_table_line(l))
+    prefix, table = lines[:first], lines[first:]
 
-    overlap_words = words[-overlap:]
-    overlap_text = " ".join(overlap_words)
+    # Header = rows up to and including the |---| separator (if it is in the first 3 rows)
+    sep = next((i for i, l in enumerate(table[:3]) if _is_table_separator(l)), None)
+    header_rows = table[: sep + 1] if sep is not None else table[:1]
+    body_rows = table[len(header_rows):]
 
-    sentences = _split_sentences(overlap_text)
-    if len(sentences) <= 1:
-        # Only one sentence (or none) in the window — take it all
-        return overlap_words
+    repeat = "\n".join(prefix + header_rows)
+    if count(repeat) > budget // 2:          # very wide header: don't repeat the prefix
+        repeat = "\n".join(header_rows)
+    if count(repeat) > budget // 2:          # still too wide: no repetition at all
+        repeat = ""
+    base = count(repeat) if repeat else 0
 
-    # Drop the first (potentially partial) sentence; keep the rest
-    clean_carry = " ".join(sentences[1:])
-    result = clean_carry.split()
-    # Safety: if stripping the partial sentence leaves nothing, return full window
-    return result if result else overlap_words
+    def _emit(rows: List[str]) -> str:
+        return "\n".join(([repeat] if repeat else []) + rows)
+
+    pieces: List[str] = []
+    current: List[str] = []
+    used = base
+    if not repeat:
+        # Header too wide to repeat everywhere: still keep it once, at the start.
+        header_text = "\n".join(prefix + header_rows)
+        if count(header_text) <= budget:
+            current, used = list(prefix + header_rows), count(header_text)
+        else:
+            pieces.extend(_split_long_text(header_text, budget, count))
+    for row in body_rows:
+        row_tokens = count(row)
+        if row_tokens + base > budget:       # one giant row: split it as prose
+            if current:
+                pieces.append(_emit(current))
+                current, used = [], base
+            pieces.extend(_split_long_text(row, budget, count))
+            continue
+        if current and used + row_tokens > budget:
+            pieces.append(_emit(current))
+            current, used = [], base
+        current.append(row)
+        used += row_tokens
+    if current:
+        pieces.append(_emit(current))
+
+    # Text after the table inside the same unit is not expected (tables are their own
+    # paragraph in pymupdf4llm output), but never drop content if there is none here.
+    if not pieces:
+        pieces = _split_long_text(unit, budget, count)
+    return pieces
+
+
+def _split_long_text(text: str, budget: int, count: Callable[[str], int]) -> List[str]:
+    """Sentences → lines → word windows, whichever first makes each piece fit."""
+    out: List[str] = []
+    for sent in _split_sentences(text) or [text]:
+        if count(sent) <= budget:
+            out.append(sent)
+            continue
+        for line in [l for l in sent.split("\n") if l.strip()]:
+            if count(line) <= budget:
+                out.append(line)
+                continue
+            current: List[str] = []
+            for word in line.split():
+                if current and count(" ".join(current + [word])) > budget:
+                    out.append(" ".join(current))
+                    current = []
+                current.append(word)
+            if current:
+                out.append(" ".join(current))
+    return out
+
+
+def _fit_unit(unit: str, budget: int, count: Callable[[str], int]) -> List[str]:
+    """Return the unit as-is if it fits, otherwise split it into pieces that fit."""
+    if count(unit) <= budget:
+        return [unit]
+    if any(_is_table_line(l) for l in unit.split("\n")):
+        return _split_table(unit, budget, count)
+    return _split_long_text(unit, budget, count)
+
+
+def _enforce_budget(text: str, budget: int, count: Callable[[str], int]) -> List[str]:
+    """Return [text] if it fits; otherwise split on lines, then word windows."""
+    if count(text) <= budget:
+        return [text]
+    out: List[str] = []
+    current: List[str] = []
+    for line in text.split("\n"):
+        candidate = "\n".join(current + [line])
+        if current and count(candidate) > budget:
+            out.append("\n".join(current))
+            current = []
+        if count(line) > budget:
+            if current:
+                out.append("\n".join(current))
+                current = []
+            words: List[str] = []
+            for word in line.split():
+                if words and count(" ".join(words + [word])) > budget:
+                    out.append(" ".join(words))
+                    words = []
+                words.append(word)
+            if words:
+                out.append(" ".join(words))
+            continue
+        current.append(line)
+    if current:
+        out.append("\n".join(current))
+    return [o for o in out if o.strip()]
+
+
+def _overlap_tail(text: str, overlap_tokens: int, count: Callable[[str], int]) -> str:
+    """
+    Trailing whole sentences of `text` totalling at most `overlap_tokens`.
+    Table rows are never carried over (a row without its header is noise).
+    """
+    if overlap_tokens <= 0 or not text:
+        return ""
+    last_block = text.split("\n")[-1]
+    if _is_table_line(last_block):
+        return ""
+    tail: List[str] = []
+    used = 0
+    for sent in reversed(_split_sentences(last_block)):
+        tokens = count(sent)
+        if used + tokens > overlap_tokens:
+            break
+        tail.insert(0, sent)
+        used += tokens
+    return " ".join(tail)
 
 
 def _merge_into_chunks(
-    units: List[str],
-    chunk_size: int,
-    overlap: int,
+    units: List[Tuple[str, int]],
+    budget: int,
+    overlap_tokens: int,
+    count: Callable[[str], int],
 ) -> List[str]:
     """
-    Greedily merge atomic text units into chunks of ≤ chunk_size words.
-    When a chunk is full:
-      1. Flush it.
-      2. Roll the overlap back to the nearest sentence boundary within the
-         last `overlap` words — so the next chunk never starts mid-sentence.
+    Greedily merge (text, tokens) units into chunks of at most `budget` tokens,
+    joined by blank lines. When a chunk is flushed, its trailing sentences (up to
+    `overlap_tokens`) start the next chunk, if they leave room for the next unit.
     """
     chunks: List[str] = []
-    current_words: List[str] = []
+    parts: List[str] = []
+    used = 0
+    has_new = False                          # chunk holds content beyond the carried overlap
 
-    for unit in units:
-        unit_words = unit.split()
+    for text, tokens in units:
+        if parts and used + tokens > budget:
+            chunks.append("\n\n".join(parts))
+            carry = _overlap_tail(parts[-1], overlap_tokens, count)
+            carry_tokens = count(carry) if carry else 0
+            if carry and carry_tokens + tokens <= budget:
+                parts, used = [carry], carry_tokens
+            else:
+                parts, used = [], 0
+            has_new = False
+        parts.append(text)
+        used += tokens
+        has_new = True
 
-        # Would adding this unit overflow the current chunk?
-        if current_words and len(current_words) + len(unit_words) > chunk_size:
-            chunks.append(" ".join(current_words))
-            # Slide back to a clean sentence start
-            current_words = _find_sentence_boundary_overlap(current_words, overlap)
-
-        current_words.extend(unit_words)
-
-    # Flush the final chunk
-    if current_words:
-        chunks.append(" ".join(current_words))
-
+    if parts and has_new:
+        chunks.append("\n\n".join(parts))
     return chunks

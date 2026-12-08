@@ -23,6 +23,11 @@ load_dotenv()
 
 # ── LLM ────────────────────────────────────────────────────────────────────
 GEMINI_API_KEY: str = os.getenv("GEMINI_API_KEY", "")
+# Optional extra keys, comma-separated. All keys (incl. GEMINI_API_KEY) are rotated;
+# a key that hits its rate limit is rested and the request retried on the next one.
+GEMINI_API_KEYS: list[str] = [k.strip() for k in os.getenv("GEMINI_API_KEYS", "").split(",") if k.strip()]
+if not GEMINI_API_KEY and GEMINI_API_KEYS:
+    GEMINI_API_KEY = GEMINI_API_KEYS[0]
 GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite")
 
 # ── Embeddings ──────────────────────────────────────────────────────────────
@@ -33,8 +38,13 @@ CHROMA_PERSIST_DIR: str = os.getenv("CHROMA_PERSIST_DIR", "./vector_store")
 CHROMA_COLLECTION: str = os.getenv("CHROMA_COLLECTION", "university_docs")
 
 # ── Chunking ────────────────────────────────────────────────────────────────
-CHUNK_SIZE: int = int(os.getenv("CHUNK_SIZE", "500"))
-CHUNK_OVERLAP: int = int(os.getenv("CHUNK_OVERLAP", "100"))
+# Measured in TOKENS of the embedding model, including the [Document | Category]
+# header and special tokens. all-MiniLM-L6-v2 reads at most 256 tokens; anything past
+# that is silently dropped, so CHUNK_MAX_TOKENS is capped at the model's limit.
+# (Replaces the old word-based CHUNK_SIZE / CHUNK_OVERLAP. Changing these needs a
+#  re-ingest: python -m ingestion.embedder --folder documents/ --reset -y)
+CHUNK_MAX_TOKENS: int = int(os.getenv("CHUNK_MAX_TOKENS", "240"))
+CHUNK_OVERLAP_TOKENS: int = int(os.getenv("CHUNK_OVERLAP_TOKENS", "30"))
 
 # ── Retrieval ────────────────────────────────────────────────────────────────
 TOP_K_RETRIEVAL: int = int(os.getenv("TOP_K_RETRIEVAL", "12"))
@@ -47,15 +57,19 @@ HIGH_CONFIDENCE_THRESHOLD: float = float(os.getenv("HIGH_CONFIDENCE_THRESHOLD", 
 BM25_TOP_K: int = int(os.getenv("BM25_TOP_K", "20"))
 
 # ── Reranker thresholds (cross-encoder logit → sigmoid → 0-1) ────────────────
-# Use sigmoid(raw_logit) to normalise. These defaults are calibrated for
-# ms-marco-MiniLM-L-6-v2 on university-policy-style queries.
-RERANK_HIGH_THRESHOLD: float = float(os.getenv("RERANK_HIGH_THRESHOLD", "0.72"))
+# Calibrated sigmoid of the ms-marco-MiniLM-L-6-v2 logit (rag/reranker.py).
+# Calibrated with evaluation/retrieval_eval.py on token-sized chunks (Dec 2026):
+#   questions answerable from documents: top score median 0.997, min 0.52 (35/36 >= 0.80)
+#   topics with NO document:             median 0.25; 9/16 below 0.45, 3/16 above 0.80
+# Re-run the eval and re-check these after changing documents, chunking or models.
+RERANK_HIGH_THRESHOLD: float = float(os.getenv("RERANK_HIGH_THRESHOLD", "0.80"))
 RERANK_MEDIUM_THRESHOLD: float = float(os.getenv("RERANK_MEDIUM_THRESHOLD", "0.45"))
 RERANK_GAP_THRESHOLD: float = float(os.getenv("RERANK_GAP_THRESHOLD", "0.10"))
 
 # ── API ──────────────────────────────────────────────────────────────────────
 API_HOST: str = os.getenv("API_HOST", "127.0.0.1")
-API_PORT: int = int(os.getenv("API_PORT", "8000"))
+# API_PORT wins; otherwise PORT (set by Cloud Run, Render, Azure, …); otherwise 8000.
+API_PORT: int = int(os.getenv("API_PORT") or os.getenv("PORT") or "8000")
 
 # ── Security ─────────────────────────────────────────────────────────────────
 # Admin API key — required to call /api/ingest and /api/stats.

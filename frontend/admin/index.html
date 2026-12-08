@@ -74,6 +74,9 @@
         <div class="nav-item" data-tab="analytics" onclick="switchTab('analytics')">
           <span class="nav-icon">&#128202;</span><span>Analytics</span>
         </div>
+        <div class="nav-item" data-tab="aitest" onclick="switchTab('aitest')">
+          <span class="nav-icon">&#129514;</span><span>AI Test Console</span>
+        </div>
         <div class="nav-item" data-tab="audit" onclick="switchTab('audit')">
           <span class="nav-icon">&#128269;</span><span>Audit Log</span>
         </div>
@@ -281,6 +284,10 @@
             <div class="stat-label">Total Notices</div>
             <div class="stat-value accent" id="notice-stat-total">0</div>
           </div>
+          <div class="stat-card" title="Students who clicked &quot;This solves my issue&quot; on a notice banner instead of raising an RMS request.">
+            <div class="stat-label">Tickets Prevented</div>
+            <div class="stat-value success" id="notice-stat-prevented">0</div>
+          </div>
         </div>
 
         <!-- Filter & Search Toolbar -->
@@ -368,6 +375,28 @@
             <h4>No query trends recorded in this time window</h4>
           </div>
         </div>
+        <div class="card" style="margin-bottom:20px">
+          <div class="card-title">&#129517; RMS Department Routing</div>
+          <div style="font-size:12.5px;color:var(--text-muted);margin:-4px 0 14px">
+            When a student prepares an RMS request, we compare the department the AI suggested with the one the student kept.
+          </div>
+          <div class="stat-grid" style="margin-bottom:16px">
+            <div class="stat-card"><div class="stat-label">Right Department</div><div class="stat-value success" id="rt-dept">--</div><div class="stat-sub" id="rt-dept-sub">master + category kept</div></div>
+            <div class="stat-card"><div class="stat-label">Exact Match</div><div class="stat-value accent" id="rt-full">--</div><div class="stat-sub">sub-category kept too</div></div>
+            <div class="stat-card"><div class="stat-label">Requests Prepared</div><div class="stat-value info" id="rt-prepared">--</div><div class="stat-sub" id="rt-prepared-sub">--</div></div>
+            <div class="stat-card"><div class="stat-label">Changed by Student</div><div class="stat-value danger" id="rt-changed">--</div><div class="stat-sub" id="rt-changed-sub">--</div></div>
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:20px">
+            <div>
+              <div style="font-size:12px;font-weight:600;color:var(--text-muted);margin-bottom:8px;text-transform:uppercase;letter-spacing:.04em">Most suggested departments (RMS form)</div>
+              <div id="rt-departments"></div>
+            </div>
+            <div>
+              <div style="font-size:12px;font-weight:600;color:var(--text-muted);margin-bottom:8px;text-transform:uppercase;letter-spacing:.04em">Recent corrections (AI &rarr; student)</div>
+              <div id="rt-corrections"></div>
+            </div>
+          </div>
+        </div>
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-bottom:20px">
           <div class="card">
             <div class="card-title">&#9888; Knowledge Gaps (Low Confidence Queries)</div>
@@ -389,6 +418,36 @@
             </table>
           </div>
         </div>
+      </div>
+
+      <!-- AI TEST CONSOLE TAB -->
+      <div id="tab-aitest" class="tab-panel" style="display:none">
+        <div class="page-header">
+          <div class="page-header-left">
+            <h2>&#129514; AI Test Console</h2>
+            <p>Run a sample student request exactly like the RMS form does and see what the AI saw: retrieved passages and scores, the answer, confidence, suggested department and the notices shown while typing. Test runs are not counted in analytics.</p>
+          </div>
+        </div>
+        <div class="card" style="margin-bottom:20px">
+          <div class="form-group">
+            <label class="form-label">Subject</label>
+            <input class="form-control" id="ait-subject" type="text" maxlength="200" placeholder="e.g. NeoColab login not working"
+                   onkeydown="if (event.key === 'Enter') { event.preventDefault(); runAiTest(); }" />
+          </div>
+          <div class="form-group">
+            <label class="form-label">Description</label>
+            <textarea class="form-control" id="ait-desc" rows="3" maxlength="2000" placeholder="What the student would write…"></textarea>
+          </div>
+          <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+            <button class="btn btn-primary" id="ait-run" onclick="runAiTest()">&#9654; Run Test</button>
+            <span style="font-size:12px;color:var(--text-muted)">Try:</span>
+            <button class="btn btn-ghost btn-sm" onclick="fillAiTest('NeoColab login issue','I cannot log in to NeoColab for my practice tests, it says invalid credentials.')">NeoColab login</button>
+            <button class="btn btn-ghost btn-sm" onclick="fillAiTest('Hackathon grade benefit','I won a national level hackathon. What academic benefit can I get and how do I apply?')">Hackathon benefit</button>
+            <button class="btn btn-ghost btn-sm" onclick="fillAiTest('Attendance shortage','My name is in the attendance shortage list. I was ill for two weeks, can I apply for condonation?')">Attendance shortage</button>
+            <button class="btn btn-ghost btn-sm" onclick="fillAiTest('Swimming pool timings','What are the swimming pool timings in summer?')">Not in documents</button>
+          </div>
+        </div>
+        <div id="ait-result"></div>
       </div>
 
       <!-- AUDIT TAB -->
@@ -791,13 +850,26 @@
           </div>
         </div>
         <div class="form-group" style="margin-top:10px;margin-bottom:0">
-          <label class="form-label" style="font-size:12px">Matching RMS Category (to auto-intercept)</label>
-          <input class="form-control" id="notice-form-rms-category" type="text" placeholder="e.g. Fees & Accounts, Hostel, Examination" style="font-size:12px;padding:6px 10px" />
+          <label class="form-label" style="font-size:12px">RMS Department (master category)</label>
+          <select class="form-control" id="notice-form-rms-category" style="font-size:12px;padding:6px 10px">
+            <option value="">— None —</option>
+          </select>
+          <div class="form-hint">The RMS department this notice is about (shown on the notice card for reporting).</div>
         </div>
         <div class="form-group" style="margin-top:10px;margin-bottom:0">
           <label class="form-label" style="font-size:12px">Match Keywords (comma-separated)</label>
           <input class="form-control" id="notice-form-keywords" type="text" placeholder="e.g. duty leave, DL, attendance verification" style="font-size:12px;padding:6px 10px" />
           <div class="form-hint">Words students would actually type about this issue. Use specific phrases (e.g. "geyser", "mess rebate"), not broad ones like "hostel" or "campus". Common synonyms (DL = duty leave, bus = shuttle) are matched automatically.</div>
+        </div>
+        <div class="form-group" style="margin-top:10px;margin-bottom:0">
+          <label class="form-label" style="font-size:12px">&#129514; Test Matching — type what a student might write</label>
+          <div style="display:flex;gap:8px">
+            <input class="form-control" id="notice-test-query" type="text" placeholder="e.g. my DL is not updated for the SDMA event" style="font-size:12px;padding:6px 10px;flex:1"
+                   onkeydown="if (event.key === 'Enter') { event.preventDefault(); testNoticeMatch(); }" />
+            <button type="button" class="btn btn-secondary btn-sm" onclick="testNoticeMatch()">Test</button>
+          </div>
+          <div id="notice-test-result" style="display:none;margin-top:8px;font-size:12px;line-height:1.5;padding:8px 10px;border-radius:6px;background:#0d1117;border:1px solid #30363d"></div>
+          <div class="form-hint">Uses the title, summary, details and keywords above, even before saving.</div>
         </div>
       </div>
 
@@ -1177,6 +1249,7 @@ function switchTab(tab) {
   if (tab === 'notices')   refreshNotices();
   if (tab === 'analytics') refreshAnalytics();
   if (tab === 'audit')     refreshAudit();
+  if (tab === 'aitest')    setTimeout(() => { const el = document.getElementById('ait-subject'); if (el) el.focus(); }, 50);
 }
 
 // ── Initial Load
@@ -2653,6 +2726,10 @@ async function refreshAnalytics() {
     const url = '/api/admin/analytics' + (analyticsDaysFilter ? '?days=' + analyticsDaysFilter : '');
     const data = await api('GET', url);
     setText('an-total', (data.total_queries || 0).toLocaleString());
+    // Where the questions came from: the RMS form (main flow) and the chatbot.
+    const ch = data.queries_by_channel || {};
+    const rangeLabel = analyticsDaysFilter === 1 ? 'Today' : analyticsDaysFilter ? 'Last ' + analyticsDaysFilter + ' days' : 'All time';
+    setText('an-total-sub', rangeLabel + ' · RMS form ' + (ch.rms_form || 0) + ' · Chatbot ' + (ch.chatbot || 0));
     setText('an-escalation', (data.escalation_rate_percent || 0) + '%');
     const totalQ = data.total_queries || 1;
     const highQ = (data.confidence_breakdown || {}).high || 0;
@@ -2665,7 +2742,7 @@ async function refreshAnalytics() {
     gapsEl.innerHTML = gaps.length ? gaps.map((g, i) =>
       '<div class="gap-item" onclick="openGapModal(' + i + ')" title="Click to view full RMS query telemetry summary"><div class="gap-number">' + (i+1) + '</div><div>' +
       '<div class="gap-query">' + esc(g.query || '--') + '</div>' +
-      '<div class="gap-conf">Confidence: ' + (g.confidence || '--') + ' &middot; ' + (g.timestamp ? new Date(g.timestamp).toLocaleDateString('en-IN') : '') + ' &middot; <span style="color:var(--accent-hover);font-weight:600">View Summary &rarr;</span></div>' +
+      '<div class="gap-conf">' + (g.channel === 'rms_form' ? 'RMS form' : 'Chatbot') + ' &middot; Confidence: ' + esc(g.confidence || '--') + ' &middot; ' + (g.timestamp ? new Date(g.timestamp).toLocaleDateString('en-IN') : '') + ' &middot; <span style="color:var(--accent-hover);font-weight:600">View Summary &rarr;</span></div>' +
       '</div></div>'
     ).join('') : '<div class="empty-state" style="padding:24px"><div class="empty-state-icon">&#9989;</div><h4>No gaps detected</h4><p>All queries answered with high or medium confidence.</p></div>';
 
@@ -2687,10 +2764,11 @@ async function refreshAnalytics() {
       '<td style="font-size:12.5px">' + esc((r.subject || '').slice(0,50)) + ((r.subject||'').length>50?'...':'') + '</td>' +
       '<td style="font-size:11.5px;color:var(--text-muted)">' + esc(r.category_path || 'General') + '</td>' +
       '<td style="font-size:11.5px;color:var(--text-faint)">' + (r.timestamp ? new Date(r.timestamp).toLocaleDateString('en-IN') : '--') + '</td>' +
-      '<td><span class="badge ' + (r.confidence==='high'?'badge-success':r.confidence==='medium'?'badge-warning':'badge-danger') + '">' + (r.confidence||'--') + '</span></td></tr>'
+      '<td><span class="badge ' + (r.confidence==='high'?'badge-success':r.confidence==='medium'?'badge-warning':'badge-danger') + '">' + esc(r.confidence||'--') + '</span></td></tr>'
     ).join('') : '<tr><td colspan="6"><div class="empty-state" style="padding:20px"><div class="empty-state-icon">&#128235;</div><h4>No auto-resolved records yet</h4></div></td></tr>';
 
     renderTrendChart(data.daily_trends || []);
+    renderRouting(data.routing || {}, data.departments || []);
 
   } catch (ex) { toast('Could not load analytics: ' + ex.message, 'error'); }
 }
@@ -2784,7 +2862,7 @@ function renderTrendChart(dailyTrends) {
 function openGapModal(index) {
   const item = latestKnowledgeGaps[index];
   if (!item) return;
-  setText('gap-modal-query', item.query || '—');
+  setText('gap-modal-query', item.description ? (item.query || '') + ' — ' + item.description : (item.query || '—'));
   const confEl = document.getElementById('gap-modal-conf');
   const conf = (item.confidence || 'low').toLowerCase();
   confEl.className = 'stat-value ' + (conf === 'low' ? 'danger' : 'warning');
@@ -2813,6 +2891,10 @@ function openGapModal(index) {
     snippetsEl.innerHTML = snippets.map(s =>
       '<div style="background:var(--bg-hover);border-left:3px solid var(--accent);padding:8px 12px;border-radius:4px;color:var(--text-primary);font-family:monospace;font-size:11.5px;line-height:1.4">' + esc(s) + '</div>'
     ).join('');
+  } else if (item.channel === 'rms_form') {
+    // RMS form checks don't store retrieved passages; show the suggested department instead.
+    snippetsEl.innerHTML = '<span style="color:var(--text-muted);font-size:12px">RMS form check · suggested department: <strong>' +
+      esc(item.category || 'none (student chooses)') + '</strong></span>';
   } else {
     snippetsEl.innerHTML = '<span style="color:var(--text-faint);font-size:12px">No candidate document chunks matched this query in the vector store.</span>';
   }
@@ -2962,6 +3044,136 @@ async function deleteCategory(name, force) {
   }
 }
 
+// ── RMS department routing (Analytics)
+function renderRouting(rt, departments) {
+  const pct = v => (v === null || v === undefined) ? '--' : v + '%';
+  setText('rt-dept', pct(rt.department_correct_percent));
+  setText('rt-full', pct(rt.full_path_correct_percent));
+  setText('rt-prepared', (rt.prepared || 0).toLocaleString());
+  setText('rt-prepared-sub', (rt.suggested || 0) + ' with an AI suggestion · ' + (rt.no_suggestion || 0) + ' without');
+  setText('rt-changed', ((rt.changed || 0) + (rt.sub_changed || 0)).toLocaleString());
+  setText('rt-changed-sub', (rt.changed || 0) + ' department · ' + (rt.sub_changed || 0) + ' sub-category only');
+  setText('rt-dept-sub', rt.suggested ? 'of ' + rt.suggested + ' prepared requests' : 'no prepared requests yet');
+
+  const depEl = document.getElementById('rt-departments');
+  const max = (departments[0] || {}).count || 1;
+  depEl.innerHTML = departments.length ? departments.map(d =>
+    '<div style="margin-bottom:10px"><div style="display:flex;justify-content:space-between;font-size:12.5px;margin-bottom:4px;gap:10px">' +
+    '<span style="color:var(--text-primary);font-weight:500">' + esc(d.department) + '</span>' +
+    '<span style="color:var(--text-muted)">' + d.count + '</span></div>' +
+    '<div class="progress-bar-outer"><div class="progress-bar-inner" style="width:' + Math.round(d.count / max * 100) + '%"></div></div></div>'
+  ).join('') : '<div style="padding:12px 0;color:var(--text-muted);font-size:13px">No RMS form checks in this period yet.</div>';
+
+  const corrEl = document.getElementById('rt-corrections');
+  const corr = rt.recent_corrections || [];
+  corrEl.innerHTML = corr.length ? corr.map(c =>
+    '<div style="border:1px solid var(--border);border-radius:6px;padding:8px 10px;margin-bottom:8px;font-size:12px;line-height:1.5">' +
+    '<div style="color:var(--text-primary);font-weight:600;margin-bottom:2px">' + esc(c.subject || '(no subject)') +
+    ' <span class="badge ' + (c.kind === 'changed' ? 'badge-danger' : 'badge-warning') + '" style="margin-left:6px">' + (c.kind === 'changed' ? 'department' : 'sub-category') + '</span></div>' +
+    '<div style="color:#f87171">AI: ' + esc(c.ai || '—') + '</div>' +
+    '<div style="color:var(--success-text)">Student: ' + esc(c.final || '—') + '</div>' +
+    '</div>'
+  ).join('') : '<div style="padding:12px 0;color:var(--text-muted);font-size:13px">No corrections yet — students kept the AI\'s department every time.</div>';
+}
+
+// ── AI Test Console
+function fillAiTest(subject, desc) {
+  document.getElementById('ait-subject').value = subject;
+  document.getElementById('ait-desc').value = desc;
+  runAiTest();
+}
+
+async function runAiTest() {
+  const out = document.getElementById('ait-result');
+  const btn = document.getElementById('ait-run');
+  const subject = (document.getElementById('ait-subject').value || '').trim();
+  const description = (document.getElementById('ait-desc').value || '').trim();
+  if (subject.length < 3) { toast('Enter a subject (at least 3 characters).', 'error'); return; }
+  btn.disabled = true;
+  out.innerHTML = '<div class="card"><div class="loading-row"><span class="spinner"></span>&nbsp;Running retrieval, reranking and the AI check…</div></div>';
+  try {
+    const d = await api('POST', '/api/admin/test-query', { subject, description });
+    out.innerHTML = renderAiTestResult(d);
+  } catch (ex) {
+    out.innerHTML = '<div class="card" style="color:#f87171">Error: ' + esc(ex.message) + '</div>';
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+function confBadge(c) {
+  const cls = c === 'high' ? 'badge-success' : c === 'medium' ? 'badge-warning' : 'badge-danger';
+  return '<span class="badge ' + cls + '">' + esc((c || 'low').toUpperCase()) + '</span>';
+}
+
+function renderAiTestResult(d) {
+  const dbg = d.debug || {};
+  const cat = d.category || {};
+  const n = d.notices || {};
+  const row = (label, value) => '<div style="display:flex;gap:10px;padding:5px 0;border-bottom:1px solid var(--border-light);font-size:13px">' +
+    '<div style="width:170px;flex-shrink:0;color:var(--text-muted)">' + label + '</div><div style="color:var(--text-primary);min-width:0">' + value + '</div></div>';
+
+  // 1. Outcome
+  let deptHtml;
+  if (d.blocked) deptHtml = '<span class="badge badge-danger">Blocked by guardrail</span> — the student picks the department';
+  else if (cat.master_category) {
+    deptHtml = '<strong>' + esc([cat.master_category, cat.category, cat.sub_category].filter(Boolean).join(' › ')) + '</strong>' +
+      (d.needs_manual_selection ? ' <span class="badge badge-warning">student must choose the rest</span>' : '');
+  } else deptHtml = '<span class="badge badge-warning">No department</span> — the student chooses';
+  const official = cat.dealing_official ? esc(cat.dealing_official) + (cat.official_code ? ' (' + esc(cat.official_code) + ')' : '') : 'Assigned automatically upon submission';
+
+  let notesHtml = '';
+  if (n.safety_report) notesHtml = '<span class="badge badge-danger">Safety report</span> no notice shown (by design)';
+  else {
+    const parts = [];
+    if (n.banner) parts.push('<span class="badge badge-success">Banner</span> ' + esc(n.banner.title) + ' <span style="color:var(--text-faint)">(score ' + n.banner.score + ')</span>');
+    (n.related || []).forEach(r => parts.push('<span class="badge badge-neutral">Related</span> ' + esc(r.title)));
+    notesHtml = parts.length ? parts.join('<br/>') : '<span style="color:var(--text-muted)">None</span>';
+  }
+
+  const confDetail = dbg.guardrail ? '' :
+    ' <span style="color:var(--text-faint);font-size:12px">documents: ' + esc(dbg.retrieval_confidence || '--') +
+    (dbg.ai_confidence ? ' · AI self-rating: ' + esc(dbg.ai_confidence) : '') + ' · final = the lower one</span>';
+
+  let html = '<div class="card" style="margin-bottom:16px"><div class="card-title">Result <span style="font-weight:400;color:var(--text-faint);font-size:12px;margin-left:8px">' + (d.elapsed_ms || 0) + ' ms</span></div>' +
+    row('Confidence', confBadge(d.confidence) + confDetail) +
+    row('Suggested department', deptHtml) +
+    row('Dealing official', official) +
+    (cat.reasoning ? row('AI reasoning', esc(cat.reasoning)) : '') +
+    row('Sources cited', (d.sources || []).length ? d.sources.map(esc).join('<br/>') : '<span style="color:#f87171">none — answer not backed by a document</span>') +
+    row('Notices while typing', notesHtml) +
+    (dbg.error ? row('Error', '<span style="color:#f87171">' + esc(dbg.error) + '</span>') : '') +
+    (dbg.dropped_citations && dbg.dropped_citations.length ? row('Dropped citations', esc(dbg.dropped_citations.join(', ')) + ' (not offered to the AI)') : '') +
+    '<div style="margin-top:14px;font-size:12px;color:var(--text-muted);margin-bottom:6px">ANSWER THE STUDENT SEES</div>' +
+    '<div style="white-space:pre-wrap;background:var(--bg-base);border:1px solid var(--border);border-radius:6px;padding:12px;font-size:13px;line-height:1.55">' + esc(d.answer || '') + '</div>' +
+    '</div>';
+
+  // 2. Retrieval
+  const passages = dbg.passages || [];
+  if (dbg.guardrail) {
+    html += '<div class="card"><div class="card-title">Retrieval</div><div style="color:var(--text-muted);font-size:13px">Skipped — the academic-integrity filter stopped this request before any search or AI call.</div></div>';
+  } else {
+    html += '<div class="card"><div class="card-title">Retrieved passages <span style="font-weight:400;color:var(--text-faint);font-size:12px;margin-left:8px">' +
+      (dbg.retrieved || 0) + ' found by keyword + semantic search → top ' + passages.length + ' after reranking · passages below ' + (dbg.relevance_cut ?? '--') + ' are not sent to the AI</span></div>';
+    html += passages.length ? passages.map((p, i) => {
+      const color = p.score >= 0.8 ? 'var(--success-text)' : p.score >= (dbg.relevance_cut || 0.45) ? 'var(--warning-text)' : '#f87171';
+      return '<details style="border:1px solid var(--border);border-radius:6px;padding:8px 12px;margin-bottom:8px;' + (p.used ? '' : 'opacity:.6') + '">' +
+        '<summary style="cursor:pointer;font-size:13px;display:flex;gap:10px;align-items:center;flex-wrap:wrap">' +
+        '<span style="color:var(--text-faint)">#' + (i + 1) + '</span>' +
+        '<strong style="color:var(--text-primary)">' + esc(p.document) + '</strong>' +
+        '<span class="badge badge-neutral">' + esc(p.category || '—') + '</span>' +
+        '<span style="color:' + color + ';font-weight:700">' + Number(p.score).toFixed(3) + '</span>' +
+        '<div style="flex:1;min-width:80px;height:6px;background:var(--bg-hover);border-radius:3px;overflow:hidden"><div style="height:100%;width:' + Math.round(p.score * 100) + '%;background:' + color + '"></div></div>' +
+        (p.used ? '<span class="badge badge-success">sent to AI as Document ' + (p.doc_number || '?') + '</span>' : '<span class="badge badge-danger">below cut</span>') +
+        '</summary>' +
+        '<div style="white-space:pre-wrap;font-family:monospace;font-size:11.5px;line-height:1.45;color:var(--text-muted);margin-top:8px;max-height:260px;overflow:auto">' + esc(p.text || '') + '</div>' +
+        '</details>';
+    }).join('') : '<div style="color:#f87171;font-size:13px">No passages found — the documents don\'t cover this. The AI was told not to answer from general knowledge.</div>';
+    html += '</div>';
+  }
+  return html;
+}
+
 // ── Audit Tab
 async function refreshAudit() {
   const container = document.getElementById('audit-log-list');
@@ -2974,27 +3186,56 @@ async function refreshAudit() {
       return;
     }
     const actionMeta = {
-      upload:     { icon:'&#8679;', label:'Uploaded' },
-      delete:     { icon:'&#128465;', label:'Deleted' },
-      replace:    { icon:'&#9851;', label:'Replaced' },
-      faq_add:    { icon:'&#128221;', label:'FAQ Added' },
-      faq_delete: { icon:'&#9986;', label:'FAQ Deleted' },
+      upload:           { icon:'&#8679;',   label:'Document uploaded' },
+      delete:           { icon:'&#128465;', label:'Document deleted' },
+      replace:          { icon:'&#9851;',   label:'Document replaced' },
+      reingest:         { icon:'&#8635;',   label:'Document re-indexed' },
+      reindex_all:      { icon:'&#9889;',   label:'Knowledge base re-indexed' },
+      document_move:    { icon:'&#10145;',  label:'Document moved' },
+      document_rename:  { icon:'&#9998;',   label:'Document renamed' },
+      folder_create:    { icon:'&#128193;', label:'Folder created' },
+      category_create:  { icon:'&#128193;', label:'Category created' },
+      category_rename:  { icon:'&#9998;',   label:'Category renamed' },
+      category_delete:  { icon:'&#128465;', label:'Category deleted' },
+      faq_add:          { icon:'&#128221;', label:'FAQ added' },
+      faq_update:       { icon:'&#9998;',   label:'FAQ updated' },
+      faq_delete:       { icon:'&#9986;',   label:'FAQ deleted' },
+      faq_batch_import: { icon:'&#128229;', label:'FAQs imported' },
+      // Notice entries carry their own sentence in `detail` ("Deactivated notice: '…'").
+      notice_create:    { icon:'&#128227;', label:'Notice board' },
+      notice_update:    { icon:'&#9998;',   label:'Notice board' },
+      notice_delete:    { icon:'&#128465;', label:'Notice board' },
+      notice_toggle:    { icon:'&#128264;', label:'Notice board' },
+      server_restart:   { icon:'&#128260;', label:'Server restarted' },
     };
+    const b = v => '<strong>' + esc(String(v)) + '</strong>';
     container.innerHTML = entries.map(e => {
       const meta = actionMeta[e.action] || { icon:'&#9881;', label: e.action };
       const ts = e.timestamp ? new Date(e.timestamp).toLocaleString('en-IN', {day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'}) : '--';
-      let detail = '';
-      if (e.filename) detail += '<strong>' + esc(e.filename) + '</strong>';
-      if (e.category) detail += ' in <strong>' + esc(e.category) + '</strong>';
-      if (e.faq_id)   detail += '<strong>' + esc(e.faq_id) + '</strong>';
-      if (e.chunks_added)   detail += ' &middot; +' + e.chunks_added + ' chunks';
-      if (e.chunks_deleted) detail += ' &middot; -' + e.chunks_deleted + ' chunks';
-      if (e.chunks_updated !== undefined) detail += ' &middot; ' + e.chunks_updated + ' chunks updated';
-      if (e.question) detail += ' &middot; Q: "' + esc(e.question.slice(0,60)) + '..."';
+      // Every action stores different fields; show whichever ones this entry has.
+      const parts = [];
+      if (e.detail) parts.push(esc(e.detail));
+      if (e.old_filename && e.new_filename) parts.push(b(e.old_filename) + ' &rarr; ' + b(e.new_filename));
+      else if (e.filename) parts.push(b(e.filename));
+      if (e.faq_id) parts.push(b(e.faq_id));
+      if (e.path) parts.push(b(e.path));
+      if (e.old_category && e.new_category && e.old_category !== e.new_category) parts.push('folder ' + b(e.old_category) + ' &rarr; ' + b(e.new_category));
+      else if (e.category) parts.push('in ' + b(e.category));
+      if (Array.isArray(e.categories) && e.categories.length) parts.push('in ' + e.categories.map(b).join(', '));
+      if (e.question) parts.push('Q: &ldquo;' + esc(e.question.length > 70 ? e.question.slice(0, 70) + '…' : e.question) + '&rdquo;');
+      if (e.count !== undefined) parts.push(e.count + ' entries');
+      if (e.total_files !== undefined) parts.push(e.total_files + ' files');
+      if (e.total_chunks !== undefined) parts.push(e.total_chunks + ' chunks');
+      if (e.chunks_added) parts.push('+' + e.chunks_added + ' chunks');
+      if (e.chunks_deleted) parts.push('&minus;' + e.chunks_deleted + ' chunks');
+      if (e.chunks_removed) parts.push('&minus;' + e.chunks_removed + ' chunks');
+      if (e.chunks_updated !== undefined) parts.push(e.chunks_updated + ' chunks updated');
+      if (e.force) parts.push('forced');
+      const detail = parts.join(' &middot; ');
       return '<div class="audit-item">' +
         '<div class="audit-time">' + ts + '</div>' +
         '<div class="audit-action-icon">' + meta.icon + '</div>' +
-        '<div class="audit-detail"><strong>' + meta.label + ':</strong> ' + detail + '</div>' +
+        '<div class="audit-detail"><strong>' + meta.label + (detail ? ':' : '') + '</strong> ' + detail + '</div>' +
         '</div>';
     }).join('');
   } catch (ex) {
@@ -3138,6 +3379,7 @@ function updateNoticeStats(stats = {}) {
   setText('notice-stat-interceptors', stats.intercept_count != null ? stats.intercept_count : (stats.interceptors != null ? stats.interceptors : interceptors));
   setText('notice-stat-urgent', stats.urgent != null ? stats.urgent : urgent);
   setText('notice-stat-total', stats.total != null ? stats.total : total);
+  setText('notice-stat-prevented', stats.tickets_prevented || 0);
 }
 
 function onNoticeSearchInput() {
@@ -3269,6 +3511,10 @@ function renderNotices() {
             <span>&#128197; Posted: <strong style="color:#c9d1d9">${dateStr}</strong></span>
             <span>&#128101; Audience: <strong style="color:#c9d1d9">${esc(notice.affected_audience || 'All Students')}</strong></span>
             ${expireStr ? `<span>&#9200; Valid Until: <strong style="color:#c9d1d9">${expireStr}</strong></span>` : ''}
+            ${(() => {
+              const e = notice.engagement || {};
+              return `<span title="Student engagement with this notice (anonymous)">&#128065; Shown <strong style="color:#c9d1d9">${e.shown || 0}</strong> &middot; &#9989; Solved issue <strong style="color:#3fb950">${e.resolved || 0}</strong> &middot; &#10005; Not my issue <strong style="color:#c9d1d9">${e.dismissed || 0}</strong> &middot; &#128203; Filed RMS anyway <strong style="color:#c9d1d9">${e.filed_anyway || 0}</strong></span>`;
+            })()}
           </div>
           <div class="notice-card-actions" style="display:flex;align-items:center;gap:8px">
             <button class="btn btn-secondary btn-sm" onclick="openNoticeModal('edit', '${notice.id}')" style="background:#21262d;color:#c9d1d9;border:1px solid #30363d;padding:6px 14px;border-radius:6px;cursor:pointer;font-weight:600;display:inline-flex;align-items:center;gap:4px">&#9998; Edit</button>
@@ -3280,11 +3526,73 @@ function renderNotices() {
   }).join('');
 }
 
+let rmsMasterCategories = null;   // cached master-category names from /api/rms/taxonomy
+
+async function loadRmsMasterCategories() {
+  if (rmsMasterCategories) return rmsMasterCategories;
+  try {
+    const tax = await api('GET', '/api/rms/taxonomy');
+    const names = [];
+    (tax.category_types || []).forEach(ct => (ct.master_categories || []).forEach(mc => {
+      if (mc.name && !names.includes(mc.name)) names.push(mc.name);
+    }));
+    rmsMasterCategories = names;
+  } catch (ex) {
+    rmsMasterCategories = [];
+  }
+  return rmsMasterCategories;
+}
+
+async function setRmsDepartmentOptions(selected) {
+  const sel = document.getElementById('notice-form-rms-category');
+  if (!sel) return;
+  const names = (await loadRmsMasterCategories()).slice();
+  if (selected && !names.includes(selected)) names.unshift(selected);   // keep legacy values
+  sel.innerHTML = '<option value="">— None —</option>' +
+    names.map(n => '<option value="' + esc(n) + '">' + esc(n) + '</option>').join('');
+  sel.value = selected || '';
+}
+
+async function testNoticeMatch() {
+  const out = document.getElementById('notice-test-result');
+  const query = (document.getElementById('notice-test-query').value || '').trim();
+  if (!out) return;
+  out.style.display = 'block';
+  if (query.length < 3) { out.innerHTML = 'Type a sample student message (at least 3 characters).'; return; }
+  out.innerHTML = 'Testing…';
+  const payload = {
+    query,
+    notice_id: document.getElementById('notice-form-id').value || null,
+    title: (document.getElementById('notice-form-title').value || '').trim(),
+    summary: (document.getElementById('notice-form-summary').value || '').trim(),
+    content: (document.getElementById('notice-form-content').value || '').trim(),
+    keywords: (document.getElementById('notice-form-keywords').value || '').split(',').map(k => k.trim()).filter(Boolean),
+  };
+  try {
+    const r = await api('POST', '/api/admin/notices/test-match', payload);
+    const yes = '<span style="color:#3fb950;font-weight:700">YES</span>';
+    const no = '<span style="color:#f87171;font-weight:700">NO</span>';
+    let html = 'Score <strong>' + r.score + '</strong> &middot; matched: ' + (r.matched_terms.length ? esc(r.matched_terms.join(', ')) : '<em>nothing</em>') +
+      '<br>Banner while typing (needs ' + r.banner_threshold + '): ' + (r.would_show_banner ? yes : no) +
+      ' &middot; Given to the chatbot (needs ' + r.ai_threshold + '): ' + (r.would_offer_to_ai ? yes : no);
+    if (r.safety_report) html += '<br>&#9888; This reads like a safety report (ragging, harassment, theft…) — no notice banner is ever shown for those.';
+    if (r.competing_live_notice) html += '<br>Currently live notice that would show for this message: <strong>' + esc(r.competing_live_notice.title) + '</strong> (score ' + r.competing_live_notice.score + ')';
+    if (!r.would_show_banner && !r.safety_report) html += '<br><span style="color:#8b949e">Tip: add the specific words students use to the Match Keywords.</span>';
+    out.innerHTML = html;
+  } catch (ex) {
+    out.innerHTML = 'Test failed: ' + esc(ex.message);
+  }
+}
+
 function openNoticeModal(mode, noticeId = null) {
   const modal = document.getElementById('notice-modal');
   const titleEl = document.getElementById('notice-modal-title');
   const errEl = document.getElementById('notice-form-error');
   if (errEl) { errEl.style.display = 'none'; errEl.textContent = ''; }
+  const testOut = document.getElementById('notice-test-result');
+  if (testOut) { testOut.style.display = 'none'; testOut.innerHTML = ''; }
+  const testIn = document.getElementById('notice-test-query');
+  if (testIn) testIn.value = '';
 
   document.getElementById('notice-form-id').value = noticeId || '';
 
@@ -3300,7 +3608,7 @@ function openNoticeModal(mode, noticeId = null) {
     document.getElementById('notice-form-audience').value = notice.affected_audience || 'All Students';
     document.getElementById('notice-form-expires').value = notice.expires_at ? notice.expires_at.split('T')[0] : '';
     document.getElementById('notice-form-intercept').checked = !!notice.intercept_rms;
-    document.getElementById('notice-form-rms-category').value = notice.rms_category || '';
+    setRmsDepartmentOptions(notice.rms_category || '');
     document.getElementById('notice-form-keywords').value = (notice.keywords || []).join(', ');
     document.getElementById('notice-form-active').checked = !!notice.is_active;
     document.getElementById('notice-submit-btn').textContent = 'Update Notice';
@@ -3314,7 +3622,7 @@ function openNoticeModal(mode, noticeId = null) {
     document.getElementById('notice-form-audience').value = 'All Students';
     document.getElementById('notice-form-expires').value = '';
     document.getElementById('notice-form-intercept').checked = true;
-    document.getElementById('notice-form-rms-category').value = 'Fees & Accounts';
+    setRmsDepartmentOptions('');
     document.getElementById('notice-form-keywords').value = '';
     document.getElementById('notice-form-active').checked = true;
     document.getElementById('notice-submit-btn').textContent = 'Save & Publish Notice';
